@@ -1,0 +1,41 @@
+# File map
+
+- `CLAUDE.md` — agent rules and commands
+- `PRODUCT.md` — product truth (users, constraints, voice)
+- `docs/SPEC.md` — module contracts, settings, edge cases
+- `docs/UI.md` — visual spec: tokens, widgets, screens, copy
+- `docs/PLAN.md` — task list and status
+- `pyproject.toml`, `.python-version`, `uv.lock` — deps and tooling
+- `peephole/__main__.py` — `python -m peephole` entry
+- `peephole/app.py` — CLI flags, logging, single instance, wiring, self-check
+- `peephole/paths.py` — data directory layout under `%LOCALAPPDATA%\Peephole`
+- `peephole/config.py` — `Settings` load/validate/save
+- `peephole/secretstore.py` — keyring + env secrets
+- `peephole/pin.py` — PIN hashing
+- `peephole/core/events.py` — State, Trigger, Status
+- `peephole/core/incidents.py` — cooldown/merge/rate-limit logic
+- `peephole/core/engine.py` — `Guard`: state machine, incident pipeline, responses
+- `peephole/core/store.py` — SQLite incidents, outbox, kv
+- `peephole/core/supervise.py` — restart-on-crash threads, excepthooks
+- `peephole/system/winapi.py` — idle tick, power, keep-awake, lock, mutex, autostart
+- `peephole/sensors/camera.py` — shared camera, motion detector, camera watch
+- `peephole/sensors/input_watch.py` — keyboard/mouse activity trigger
+- `peephole/sensors/power_watch.py` — charger unplug trigger
+- `peephole/media/faces.py` — Haar detection, LBPH owner tag
+- `peephole/media/audio.py` — mic recording to wav
+- `peephole/media/speech.py` — SAPI speech, chime
+- `peephole/media/stamp.py` — caption bar on photos
+- `peephole/remote/telegram.py` — Bot API client, poller, chat discovery
+- `peephole/remote/drive.py` — Google Drive OAuth + upload
+- `peephole/remote/outbox.py` — persistent send queue worker
+- `peephole/remote/commands.py` — Telegram command handling
+- `peephole/ui/theme.py` — tokens, fonts, QSS
+- `peephole/ui/icons.py` — painted app/tray icons, pill pixmaps
+- `peephole/ui/widgets.py` — Toggle, Segmented, Plate, Stamp, Section
+- `peephole/ui/overlay.py` — full-screen warning (UiHooks)
+- `peephole/ui/pin_dialog.py` — PIN prompt with lockout
+- `peephole/ui/tray.py` — system tray icon and menu
+- `peephole/ui/dashboard.py` — main window
+- `peephole/ui/wizard.py` — first-run setup
+- `peephole/ui/preview.py` — visual preview of widgets/screens with a stub guard
+- `tests/` — pytest suite; `conftest.py` isolates `PEEPHOLE_HOME`
