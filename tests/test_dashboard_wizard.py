@@ -108,6 +108,37 @@ def test_wizard_pin_validation(app):
     w.close()
 
 
+def test_wizard_drive_step_can_be_skipped(app):
+    class NoCamera:
+        def __init__(self, index):
+            pass
+
+        def open(self):
+            return False
+
+        def close(self):
+            pass
+
+    w = Wizard(Settings(), camera_factory=NoCamera)
+    w._go(w._steps.index("drive"))
+    assert w.next_button.isEnabled() and w.next_button.text() == "Skip"
+    w.next_button.click()
+    assert w._step() == "photos"
+    w.close()
+
+
+def test_wizard_resumes_with_saved_telegram(app):
+    from peephole import secretstore
+
+    assert not Wizard(Settings())._ok["telegram"]
+    secretstore.set("telegram_token", "t")
+    secretstore.set("telegram_chat_id", "1")
+    w = Wizard(Settings())
+    w._go(w._steps.index("telegram"))
+    assert w.next_button.isEnabled() and "Already connected" in w.tg_status.text()
+    w.close()
+
+
 def test_wizard_start_step_telegram(app):
     s = Settings()
     w = Wizard(s, start_step="telegram")

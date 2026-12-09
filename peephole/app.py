@@ -117,10 +117,12 @@ class Runtime:
     def ensure_poller(self) -> None:
         """Start the poller, or restart it when the wizard swapped the bot or chat."""
         key = f"{secretstore.get('telegram_token')}|{self.tg.chat_id}" if self.tg else None
-        if key == self._poller_token or self.stop.is_set():
+        running = self._poller_stop is not None
+        if self.stop.is_set() or (key == self._poller_token and (running or key is None)):
             return
-        if self._poller_stop:
+        if running:
             self._poller_stop.set()  # old poller exits after its current long-poll
+        if self._poller_token and key != self._poller_token:
             self.store.set("tg_offset", "")  # update ids belong to the old bot
         self._poller_token, self._poller_stop = key, None
         if self.tg is None:
@@ -130,6 +132,12 @@ class Runtime:
             self.tg, self.store, lambda text: commands.handle(self.guard, text), started_at=time.time()
         )
         sup.supervise("telegram", poller.run, self._poller_stop)
+
+    def pause_poller(self) -> None:
+        """Setup reads the bot's updates itself, and Telegram allows one reader per bot."""
+        if self._poller_stop:
+            self._poller_stop.set()  # setup's first getUpdates ends this poller's long-poll
+            self._poller_stop = None
 
     def check_health(self) -> None:
         def work() -> None:
@@ -303,8 +311,10 @@ def run_gui(minimized: bool) -> int:
     wizards: list = []
 
     def open_wizard(step: str | None) -> None:
+        rt.pause_poller()
         w = Wizard(guard.settings, start_step=step)
         wizards[:] = [w]
+        w.closed.connect(rt.ensure_poller)
 
         def done(s, refs) -> None:
             rt.setup_finished(s, refs, w.arm_now)

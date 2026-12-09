@@ -126,6 +126,25 @@ def test_poller_restarts_only_when_bot_changes(monkeypatch):
     assert started[1].is_set()
 
 
+def test_poller_pauses_while_setup_reads_updates(monkeypatch):
+    secrets = {"telegram_token": "1:a", "telegram_chat_id": "5"}
+    monkeypatch.setattr(app.secretstore, "get", secrets.get)
+    started = []
+    monkeypatch.setattr(app.sup, "supervise", lambda name, fn, stop: started.append(stop))
+    kv = {"tg_offset": "42"}
+    rt = app.Runtime(FakeGuard(), FakeOutbox(), SimpleNamespace(set=kv.__setitem__), threading.Event())
+    rt.tg = SimpleNamespace(chat_id="5")
+    rt.ensure_poller()
+    rt.pause_poller()
+    assert started[0].is_set()
+    rt.ensure_poller()  # setup closed, same bot: resume and keep the offset
+    assert len(started) == 2 and not started[1].is_set() and kv["tg_offset"] == "42"
+    rt.pause_poller()
+    secrets["telegram_token"] = "2:b"
+    rt.ensure_poller()  # setup swapped the bot while paused
+    assert len(started) == 3 and kv["tg_offset"] == ""
+
+
 def test_quit_disarmed_sends_nothing():
     rt = _rt(FakeGuard("disarmed"))
     rt.quit()

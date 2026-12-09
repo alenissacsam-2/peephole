@@ -76,6 +76,7 @@ def _set_error(lab: QLabel, text: str) -> None:
 
 class Wizard(QWidget):
     finished_setup = Signal(object, list)
+    closed = Signal()
     _tg_msg = Signal(object)
     _drive_msg = Signal(object)
     _frame = Signal(object)
@@ -95,7 +96,7 @@ class Wizard(QWidget):
         self._pin_hash = settings.pin_hash
         self._token = ""
         self._chat: tuple[str, str] | None = None
-        self._ok = {"telegram": False, "drive": False, "photos": False}
+        self._ok = {"telegram": False, "photos": False}  # Drive is optional: never gates Next
         self._drive_ok = False
         self._refs: list[str] = []
         self._tg_stop = threading.Event()
@@ -211,6 +212,9 @@ class Wizard(QWidget):
         self.use_chat = _button("Use this chat", "primary", self._use_chat)
         self.use_chat.hide()
         lay.addWidget(self.use_chat, 0, Qt.AlignmentFlag.AlignLeft)
+        if secretstore.get("telegram_token") and secretstore.get("telegram_chat_id"):
+            self._ok["telegram"] = True  # resumed setup: keep the bot already connected
+            self.tg_status.setText("Already connected. Paste a new token to change the bot.")
         lay.addStretch(1)
         return w
 
@@ -313,7 +317,7 @@ class Wizard(QWidget):
         self.arm_button.setVisible(last)
         self.finish_button.setVisible(last)
         self.next_button.setEnabled(self._single or self._ok.get(step, True))
-        self.next_button.setText("Skip" if step == "drive" and not self._ok["drive"] else "Continue")
+        self.next_button.setText("Skip" if step == "drive" and not self._drive_ok else "Continue")
 
     def _back(self) -> None:
         self._go(self._cur - 1)
@@ -360,6 +364,7 @@ class Wizard(QWidget):
         self._tg_stop.set()
         self._stop_camera()
         super().closeEvent(e)
+        self.closed.emit()
 
     # ------------------------------------------------------------ telegram
 
@@ -474,7 +479,7 @@ class Wizard(QWidget):
             _set_error(self.drive_error, err)
             return
         self.drive_status.setText("Connected")
-        self._ok["drive"] = self._drive_ok = True
+        self._drive_ok = True
         self._sync_footer()
 
     # ------------------------------------------------------------ reference photos
