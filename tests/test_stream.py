@@ -32,3 +32,30 @@ def test_start_fails_cleanly_without_a_working_cloudflared(tmp_path):
     with pytest.raises(OSError):
         lv.start(timeout_s=2)
     assert lv._server is None  # local server shut down again
+
+
+class FakeResp:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def json(self):
+        return {"Status": 0, "Answer": [{"type": 1, "data": "1.2.3.4"}]} if self.answer else {"Status": 3}
+
+
+def test_waits_until_the_tunnel_name_resolves(monkeypatch):
+    import requests
+
+    answers = iter([False, False, True])
+    asked = []
+    monkeypatch.setattr(
+        requests, "get", lambda url, **kw: asked.append(kw["params"]["name"]) or FakeResp(next(answers))
+    )
+    assert stream.wait_until_resolvable("a-b.trycloudflare.com", timeout_s=5, every_s=0.01)
+    assert asked == ["a-b.trycloudflare.com"] * 3
+
+
+def test_gives_up_waiting_for_dns(monkeypatch):
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda url, **kw: FakeResp(False))
+    assert not stream.wait_until_resolvable("a-b.trycloudflare.com", timeout_s=0.05, every_s=0.01)

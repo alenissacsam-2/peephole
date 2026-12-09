@@ -32,6 +32,7 @@ MAX_VIEWERS = 3
 JPEG_QUALITY = 70
 _URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 _READY = "Registered tunnel connection"
+_DOH = "https://cloudflare-dns.com/dns-query"
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -185,6 +186,7 @@ class LiveVideo:
         if "url" not in found or self._proc.poll() is not None:
             self.stop()
             raise RuntimeError("cloudflared did not open a tunnel")
+        wait_until_resolvable(found["url"].split("/")[2])
         return f"{found['url']}/{self.token}/"
 
     def stop(self) -> None:
@@ -201,6 +203,30 @@ class LiveVideo:
                 self._proc.wait(5)
             if self._proc.poll() is None:
                 self._proc.kill()
+
+
+def wait_until_resolvable(host: str, timeout_s: float = 90, every_s: float = 5) -> bool:
+    """A new quick-tunnel name takes up to a minute to appear in DNS. A phone that opens the
+    link sooner gets "site can't be reached" and caches that, so hold the link until it resolves."""
+    import requests
+
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            r = requests.get(
+                _DOH,
+                params={"name": host, "type": "A"},
+                headers={"accept": "application/dns-json"},
+                timeout=10,
+            )
+            if any(a.get("type") == 1 for a in r.json().get("Answer", [])):
+                return True
+        except Exception as e:  # noqa: BLE001
+            log.info("dns check failed: %s", type(e).__name__)
+        if time.monotonic() + every_s > deadline:
+            log.warning("tunnel name still not in DNS; sending the link anyway")
+            return False
+        time.sleep(every_s)
 
 
 def _kill_with_us(proc: subprocess.Popen):

@@ -556,7 +556,7 @@ class Guard:
             return "Live view stopped." if was_on else "Live view isn't running."
         until = _now() + timedelta(seconds=seconds)
         if cf:
-            return f"Starting live video until {until:%H:%M}. The link arrives in a few seconds."
+            return f"Starting live video until {until:%H:%M}. The link arrives within a minute."
         return f"Live view {'extended' if was_on else 'starting'}, until {until:%H:%M}."
 
     def _video_loop(self, cloudflared: str) -> None:
