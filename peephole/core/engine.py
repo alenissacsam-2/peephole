@@ -22,6 +22,7 @@ from peephole.core.incidents import IncidentTracker
 from peephole.core.supervise import supervise
 from peephole.media import audio, speech, stamp
 from peephole.media.faces import FaceBook
+from peephole.remote import stream
 from peephole.sensors.camera import Camera, CameraWatch
 from peephole.sensors.input_watch import InputWatch
 from peephole.sensors.power_watch import PowerWatch
@@ -97,6 +98,7 @@ class Guard:
         self._owner_check_queued = False
         self._live_until = 0.0
         self._live_running = False
+        self._video: stream.LiveVideo | None = None
         self._last_hb = 0.0
         self._purged_on = None
         self._want_awake = False
@@ -117,6 +119,8 @@ class Guard:
 
     def stop(self) -> None:
         self._stop.set()
+        if video := self._video:
+            video.stop()  # don't leave a tunnel up after quitting
         self._jobs.put(lambda: None)  # wake the capture worker
         self._sync_sensors()
         for t in self._threads:
@@ -544,12 +548,54 @@ class Guard:
             start = seconds > 0 and not self._live_running
             if start:
                 self._live_running = True
+        cf = stream.find_cloudflared() if start else None
         if start:
-            threading.Thread(target=self._live_loop, name="live", daemon=True).start()
+            target = partial(self._video_loop, cf) if cf else self._live_loop
+            threading.Thread(target=target, name="live", daemon=True).start()
         if not seconds:
             return "Live view stopped." if was_on else "Live view isn't running."
         until = _now() + timedelta(seconds=seconds)
+        if cf:
+            return f"Starting live video until {until:%H:%M}. The link arrives in a few seconds."
         return f"Live view {'extended' if was_on else 'starting'}, until {until:%H:%M}."
+
+    def _video_loop(self, cloudflared: str) -> None:
+        """Real video through a Cloudflare quick tunnel; falls back to the photo view."""
+        lv = stream.LiveVideo(self._queued_grab, cloudflared)
+        with self._lock:
+            self._video = lv
+        try:
+            url = lv.start()
+        except Exception as e:  # noqa: BLE001
+            log.warning("live video failed to start: %s", e)
+            with self._lock:
+                self._video = None
+            self.outbox.message("Live video couldn't start, so here's the photo view instead.")
+            self._live_loop()
+            return
+        try:
+            with self._lock:
+                left = max(0.0, self._live_until - time.monotonic())
+            ends = _now() + timedelta(seconds=left)
+            self.outbox.message(
+                f"Live video: {url}\nOpen it in your phone's browser. "
+                f"The link stops working at {ends:%H:%M} or when you send /live stop."
+            )
+            while True:
+                with self._lock:
+                    if self._stop.is_set() or time.monotonic() >= self._live_until:
+                        self._live_running = False
+                        break
+                self._stop.wait(0.5)
+        except Exception:
+            log.exception("live video failed")
+            with self._lock:
+                self._live_running = False
+        finally:
+            lv.stop()
+            with self._lock:
+                self._video = None
+            self._jobs.put(self._end_live_job)
 
     def _live_loop(self) -> None:
         msg_id, fails = None, 0
@@ -585,6 +631,20 @@ class Guard:
                 self._live_running = False
         finally:
             self._jobs.put(self._end_live_job)
+
+    def _queued_grab(self):
+        """A frame from the capture worker, so video never fights the guard for the camera."""
+        box, done = [], threading.Event()
+
+        def job() -> None:
+            try:
+                box.append(self._grab())
+            finally:
+                done.set()
+
+        self._jobs.put(job)
+        done.wait(5)
+        return box[0] if box else None
 
     def _end_live(self, why: str) -> None:
         with self._lock:

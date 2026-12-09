@@ -154,6 +154,6 @@ def test_live_parsing():
 def test_help_and_menu_share_one_list():
     from peephole.remote.commands import HELP, MENU
 
-    assert "/live [min]|stop - Live camera view in this chat" in HELP.splitlines()
+    assert "/live [min]|stop - Live camera video (link) or photo view" in HELP.splitlines()
     assert ("status", "Current state") in MENU
     assert all(c.islower() and len(d) <= 256 for c, d in MENU)

@@ -30,6 +30,7 @@
 - `peephole/remote/telegram.py` — Bot API client, poller, chat discovery
 - `peephole/remote/drive.py` — Google Drive OAuth + upload
 - `peephole/remote/outbox.py` — persistent send queue worker
+- `peephole/remote/stream.py` — live MJPEG video over a cloudflared quick tunnel
 - `peephole/remote/commands.py` — Telegram command handling
 - `peephole/ui/theme.py` — tokens, fonts, QSS
 - `peephole/ui/icons.py` — painted app/tray icons, pill pixmaps

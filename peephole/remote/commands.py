@@ -11,7 +11,7 @@ COMMANDS = (
     ("disarm", "", "Stop guarding"),
     ("mode", "silent|deter|lockdown", "Set response"),
     ("snap", "", "Photo from camera"),
-    ("live", "[min]|stop", "Live camera view in this chat"),
+    ("live", "[min]|stop", "Live camera video (link) or photo view"),
     ("listen", "[s]", "Record audio clip"),
     ("warn", "[text]", "Show warning screen"),
     ("say", "text", "Speak on laptop"),

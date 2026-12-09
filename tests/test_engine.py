@@ -1,5 +1,6 @@
 import threading
 import time
+import typing
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from peephole.core.engine import Guard
 from peephole.core.events import State, Trigger
 from peephole.core.store import Store
 from peephole.media import audio, speech
+from peephole.remote import stream
 from peephole.system import winapi
 
 
@@ -105,6 +107,7 @@ def env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(audio, "record", record)
     monkeypatch.setattr(audio, "has_mic", lambda: True)
+    monkeypatch.setattr(stream, "find_cloudflared", lambda: None)  # photo view unless a test opts in
     monkeypatch.setattr(speech, "speak", lambda text: calls.append(("speak", text)))
     monkeypatch.setattr(speech, "chime", lambda: calls.append(("chime",)))
     monkeypatch.setattr(winapi, "lock_workstation", lambda: calls.append(("lock",)) or True)
@@ -399,3 +402,46 @@ def test_live_view_without_camera_stops_with_a_message(env, monkeypatch):
     assert wait_for(lambda: ("message", "Live view stopped: camera unavailable.") in env.calls)
     assert wait_for(lambda: not g._live_running)
     assert "live_photo" not in kinds(env.calls)
+
+
+class FakeVideo:
+    made: typing.ClassVar[list] = []
+
+    def __init__(self, grab, cloudflared, fail=False):
+        self.grab, self.cloudflared, self.fail, self.stopped = grab, cloudflared, fail, False
+        FakeVideo.made.append(self)
+
+    def start(self):
+        if self.fail:
+            raise RuntimeError("no tunnel")
+        return "https://a-b.trycloudflare.com/secret/"
+
+    def stop(self):
+        self.stopped = True
+
+
+def test_live_video_sends_the_link_and_stops(env, monkeypatch):
+    FakeVideo.made = []
+    monkeypatch.setattr(stream, "find_cloudflared", lambda: "cloudflared.exe")
+    monkeypatch.setattr(stream, "LiveVideo", FakeVideo)
+    g = env()
+    assert g.live(60, "telegram").startswith("Starting live video until ")
+    assert wait_for(lambda: any(c[0] == "message" and "trycloudflare.com/secret/" in c[1] for c in env.calls))
+    lv = FakeVideo.made[0]
+    assert lv.grab() is not None  # frames come through the capture worker
+    assert g.live(0, "telegram") == "Live view stopped."
+    assert wait_for(lambda: lv.stopped and not g._live_running and g._video is None)
+    assert wait_for(lambda: not g.camera.is_open)
+    assert "live_photo" not in kinds(env.calls)
+
+
+def test_live_video_falls_back_to_photos(env, monkeypatch):
+    monkeypatch.setattr(Guard, "LIVE_FRAME_S", 0.05)
+    monkeypatch.setattr(stream, "find_cloudflared", lambda: "cloudflared.exe")
+    monkeypatch.setattr(stream, "LiveVideo", lambda grab, cf: FakeVideo(grab, cf, fail=True))
+    g = env()
+    g.live(60, "telegram")
+    assert wait_for(lambda: "live_photo" in kinds(env.calls))
+    assert ("message", "Live video couldn't start, so here's the photo view instead.") in env.calls
+    g.live(0, "telegram")
+    assert wait_for(lambda: not g._live_running)
