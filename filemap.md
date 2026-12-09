@@ -1,5 +1,6 @@
 # File map
 
+- `LICENSE` — MIT license
 - `CLAUDE.md` — agent rules and commands
 - `PRODUCT.md` — product truth (users, constraints, voice)
 - `docs/SPEC.md` — module contracts, settings, edge cases

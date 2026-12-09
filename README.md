@@ -171,3 +171,7 @@ Run these from the project folder.
 6. Check formatting: `uv run ruff format --check`
 
 The design contracts are in `docs/SPEC.md` and `docs/UI.md`. The project map is in `filemap.md`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
