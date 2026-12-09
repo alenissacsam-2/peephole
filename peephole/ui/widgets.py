@@ -331,6 +331,7 @@ class Section(QWidget):
         head.setStyleSheet(f"color: {theme.INK_2};")
         head.setContentsMargins(0, 0, 0, 8)
         head.setAccessibleName(title)
+        head.setVisible(bool(title))
         self._lay.addWidget(head)
         self._n = 0
 

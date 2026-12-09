@@ -2,12 +2,16 @@
 
 import argparse
 import sys
+import tempfile
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -19,10 +23,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from peephole.config import Settings
 from peephole.ui import icons, theme
+from peephole.ui.dashboard import Dashboard
 from peephole.ui.overlay import WarningOverlay
 from peephole.ui.tray import Tray
 from peephole.ui.widgets import Plate, Section, Segmented, Stamp, Toggle
+from peephole.ui.wizard import STEPS, Wizard
 
 
 class StubGuard:
@@ -31,6 +38,8 @@ class StubGuard:
     def __init__(self):
         self.state, self.mode = "armed", "deter"
         self.subs = []
+        self.settings = Settings()
+        self.incidents = []
 
     def status(self):
         return SimpleNamespace(
@@ -39,8 +48,18 @@ class StubGuard:
             armed_since=datetime.now().astimezone(),
             arming_left_s=None,
             active_incident=None,
-            sensors={},
+            sensors={"camera": "ok", "input": "ok", "power": "ok", "telegram": "ok", "drive": "off"},
+            last_incident=None,
         )
+
+    def recent_incidents(self, n):
+        return self.incidents[:n]
+
+    def apply_settings(self, s):
+        self.settings = s
+
+    def test_alert(self):
+        return "Test alert sent."
 
     def _emit(self) -> str:
         for cb in self.subs:
@@ -57,6 +76,7 @@ class StubGuard:
 
     def set_mode(self, mode, source):
         self.mode = mode
+        self.settings = replace(self.settings, mode=mode)
         return self._emit()
 
     def trigger(self, t):
@@ -64,6 +84,66 @@ class StubGuard:
 
     def subscribe(self, cb):
         self.subs.append(cb)
+
+
+class FakeCamera:
+    """Synthetic frames so the wizard's photo step shows a preview with no hardware."""
+
+    def __init__(self, index=0):
+        pass
+
+    def open(self):
+        return True
+
+    def close(self):
+        pass
+
+    def frame(self):
+        x = np.linspace(40, 200, 640, dtype=np.uint8)
+        return np.dstack([np.tile(x, (480, 1))] * 3)
+
+
+def fake_incidents() -> list[dict]:
+    d = Path(tempfile.mkdtemp(prefix="peephole-prev-"))
+    pm = QPixmap(640, 480)
+    pm.fill(QColor("#7C8AA5"))
+    shot = str(d / "a.jpg")
+    pm.save(shot)
+    now = datetime.now().astimezone().replace(microsecond=0)
+    base = {"started_at": now.isoformat(), "photos": [shot] * 3, "audio": None, "merged": 0}
+    return [
+        {
+            **base,
+            "id": 12,
+            "reason": "keyboard or mouse used",
+            "face": "unknown",
+            "merged": 4,
+            "actions": ["alerted", "warned"],
+        },
+        {
+            **base,
+            "id": 11,
+            "reason": "motion near the laptop",
+            "face": "owner",
+            "actions": ["alerted", "warned", "spoke", "locked"],
+        },
+        {
+            **base,
+            "id": 10,
+            "reason": "charger unplugged",
+            "face": "no face",
+            "photos": [str(d / "gone.jpg")],
+            "actions": ["alerted"],
+            "sent": False,
+        },
+    ]
+
+
+def build_dashboard(guard, overlay) -> Dashboard:
+    guard.incidents = fake_incidents()
+    return Dashboard(
+        guard, guard.settings, lambda s: None, lambda: True, overlay, lambda step: None, lambda: "Sent."
+    )
 
 
 def build_window(overlay: WarningOverlay) -> QWidget:
@@ -184,13 +264,33 @@ def main(argv: list[str] | None = None) -> int:
             sheet = _hjoin(sheet, icons.glyph_pixmap(16, s))
         sheet.scaled(sheet.width() * 8, sheet.height() * 8).save(str(out / "glyphs_16x8.png"))
         overlay.hide_warning()
+        dash = build_dashboard(StubGuard(), overlay)
+        dash.show()
         app.processEvents()
+        QTest.qWait(200)
+        dash.grab().save(str(out / "dashboard.png"))
+        from PySide6.QtWidgets import QScrollArea
+
+        QTest.qWait(200)
+        dash.findChild(QScrollArea).widget().grab().save(str(out / "dashboard-full.png"))
+        wiz = Wizard(Settings(), camera_factory=FakeCamera)
+        wiz.show()
+        for i, step in enumerate(STEPS):
+            wiz._go(i)
+            if step == "photos":
+                for _ in range(20):  # let the worker deliver a frame
+                    QTest.qWait(50)
+            app.processEvents()
+            wiz.grab().save(str(out / f"wizard-{step}.png"))
+        wiz.close()
         return 0
 
     guard = StubGuard()
     tray = Tray(guard, lambda: SimpleNamespace(pin_hash=""), win.show, app.quit, lambda: True)
     guard.subscribe(lambda _e, s: tray.update(s))
     win._tray = tray  # keep alive
+    win._dash = build_dashboard(guard, overlay)
+    win._dash.show()
     return app.exec()
 
 

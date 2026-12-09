@@ -77,6 +77,7 @@ QPushButton[variant="onPlate"]:hover {{ background: {COBALT_INK}; border-color: 
 QPushButton[variant="onPlateOutline"] {{ background: transparent; color: #FFFFFF; border: 1px solid #FFFFFF; }}
 QPushButton[variant="onPlateOutline"]:hover {{ background: {COBALT_HOVER}; }}
 QPushButton[variant="onPlate"]:focus, QPushButton[variant="onPlateOutline"]:focus {{ border: 2px solid #FFFFFF; }}
+QPushButton[variant]:disabled {{ color: {INK_2}; background: {LINE}; border-color: {LINE}; }}
 QMenu {{ background: {RAISED}; border: 1px solid {LINE_STRONG}; border-radius: 8px; padding: 4px; }}
 QMenu::item {{ padding: 6px 14px 6px 50px; border-radius: 6px; background: transparent; }}
 QMenu::item:selected {{ background: {GROUND}; color: {INK}; }}
