@@ -62,6 +62,7 @@ def _now() -> datetime:
 
 class Guard:
     TICK_S = 1.0
+    OWNER_CHECK_S = 2.0  # while the warning is up, look for the owner's face this often
 
     def __init__(self, settings: Settings, store, outbox, ui: UiHooks | None, camera=None, faces=None):
         self.settings = settings
@@ -90,6 +91,8 @@ class Guard:
         self._mic = False
         self._mic_at = -math.inf
         self._overlay_until: float | None = None
+        self._owner_check_at = 0.0
+        self._owner_check_queued = False
         self._last_hb = 0.0
         self._purged_on = None
         self._want_awake = False
@@ -381,7 +384,8 @@ class Guard:
                 self.outbox.message(f"{caption}\nNo photo: {why}.")
             actions.append("alerted")
 
-            self._respond(mode, s, gen, actions, audio_on=rec is not None)
+            owner = tags[:1] == ["owner"]
+            self._respond(mode, s, gen, actions, audio_on=rec is not None, owner=owner)
 
             rest = []
             for n in range(2, s.photos_per_incident + 1):
@@ -411,9 +415,13 @@ class Guard:
         )
         self._emit("incident", self.store.get_incident(inc_id))
 
-    def _respond(self, mode: str, s: Settings, gen: int | None, actions: list[str], audio_on: bool) -> None:
+    def _respond(
+        self, mode: str, s: Settings, gen: int | None, actions: list[str], audio_on: bool, owner: bool = False
+    ) -> None:
         if mode == "deter":
-            if self.ui and self._live(gen):
+            if owner:
+                actions.append("no warning screen (owner seen)")
+            elif self.ui and self._live(gen):
                 what = "Photo and audio" if audio_on else "Photo"
                 self.ui.show_warning(s.warning_text, f"{what} recorded · {_now():%H:%M:%S}")
                 with self._lock:
@@ -447,6 +455,24 @@ class Guard:
             watching = "camera" in self._watchers
         if not watching:
             self.camera.close()
+
+    def _owner_check_job(self) -> None:
+        """While the warning is up, close it once the camera sees the owner's face."""
+        owner = closed = False
+        try:
+            img = self._grab()
+            owner = img is not None and self._tag(img) == "owner"
+        finally:
+            self._release_camera()
+            with self._lock:
+                self._owner_check_queued = False
+                if owner and self._overlay_until is not None:
+                    self._overlay_until, closed = None, True
+        if closed:
+            log.info("owner's face seen; warning closed")
+            if self.ui:
+                self.ui.hide_warning()
+            self.outbox.message("Warning screen closed: your face was recognised at the laptop.")
 
     def _tag(self, img) -> str:
         try:
@@ -610,6 +636,14 @@ class Guard:
             hide = self._overlay_until is not None and mono >= self._overlay_until
             if hide:
                 self._overlay_until = None
+            check = (
+                self._overlay_until is not None
+                and not self._owner_check_queued
+                and mono >= self._owner_check_at
+            )
+            if check:
+                self._owner_check_queued = True
+                self._owner_check_at = mono + self.OWNER_CHECK_S
             hb = (
                 self._state == State.ARMED
                 and s.heartbeat_hours > 0
@@ -624,6 +658,8 @@ class Guard:
             self._send_summary(*closed)
         if hide and self.ui:
             self.ui.hide_warning()
+        if check:
+            self._jobs.put(self._owner_check_job)
         if hb:
             self.outbox.message(self._heartbeat_text())
         if self._purged_on != _now().date():

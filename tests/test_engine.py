@@ -225,6 +225,29 @@ def test_first_photo_goes_out_before_warning(env):
     assert sub.startswith("Photo and audio recorded · ")
 
 
+def test_owner_in_first_photo_gets_no_warning_screen(env):
+    g = env(mode="deter")
+    g.faces._tag = "owner"
+    g.arm("ui")
+    fire(g)
+    assert wait_for(lambda: incident_done(g))
+    assert "no warning screen (owner seen)" in incident_done(g)["actions"]
+    assert "show_warning" not in kinds(env.calls) and "photos" in kinds(env.calls)  # alert still sent
+
+
+def test_warning_closes_when_owner_face_appears(env):
+    g = env(mode="deter")
+    g.arm("ui")
+    fire(g)
+    assert wait_for(lambda: "show_warning" in kinds(env.calls))
+    time.sleep(0.1)
+    assert "hide_warning" not in kinds(env.calls)  # a stranger keeps it up
+    g.faces._tag = "owner"
+    assert wait_for(lambda: "hide_warning" in kinds(env.calls), 6)
+    assert ("message", "Warning screen closed: your face was recognised at the laptop.") in env.calls
+    assert g.status().state == State.ARMED  # still guarding
+
+
 def test_disarm_mid_incident_skips_responses(env):
     g = env(mode="lockdown")
     g.arm("ui")

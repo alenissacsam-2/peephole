@@ -36,7 +36,7 @@ Peephole uses the `drive.file` scope, so it can only see files it created. Uploa
 
 Setup asks for 5 to 10 photos of your face, 8 by default. Peephole keeps only frames with exactly one face. It trains a face model on them and sends the photos to your Telegram chat, and to Drive if enabled.
 
-Each incident photo is tagged "owner", "unknown" or "no face". The tag is information only. An alert is never suppressed because the face is tagged as the owner.
+Each incident photo is tagged "owner", "unknown" or "no face". An alert is never suppressed because the face is tagged as the owner. The tag only affects the warning screen: in deter mode it isn't shown if the first photo is tagged "owner", and while it is up, Peephole checks the camera every 2 seconds and closes it when it recognises your face. Your phone is told when that happens. Peephole stays armed.
 
 ## Using it
 
