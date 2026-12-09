@@ -112,7 +112,7 @@ no open incident, or `now - last_trigger > cooldown` → `"new"` if fewer than `
 
 ### `peephole/core/engine.py` — `Guard`
 ```python
-Guard(settings: Settings, store: Store, outbox: Outbox, ui: UiHooks | None)
+Guard(settings: Settings, store: Store, outbox: Outbox, ui: UiHooks | None, camera: Camera | None = None, faces: FaceBook | None = None)  # camera/faces injectable for tests
 UiHooks protocol: show_warning(text: str, sub: str) -> None; hide_warning() -> None  # called from worker threads
 start(); stop()
 arm(source: str, immediate: bool = False) -> str      # refuses if setup not done; ARMING for arm_delay_s unless immediate
@@ -126,6 +126,8 @@ warn(text: str | None, source) -> str; say(text: str, source) -> str; lock(sourc
 recent_incidents(n: int) -> list[dict]
 apply_settings(s: Settings) -> None                    # restarts sensors whose settings changed
 subscribe(cb: Callable[[str, object], None])           # events: "state" (Status), "incident" (dict), "health" (Status)
+report_health(name: str, value: str) -> None          # app reports "telegram"/"drive" health; merged into Status.sensors
+reload_faces() -> None                                 # wizard calls it after FaceBook.train()
 ```
 All public methods are thread-safe and return a short human sentence (used as the Telegram reply). Remote `arm` is immediate.
 
@@ -146,7 +148,7 @@ Startup: if kv `armed == "1"` → arm immediately and send "Peephole restarted a
 - `outbox.py`: `Outbox(store, telegram: TelegramClient | None, drive: DriveUploader | None)`: `message(text)`, `photos(paths, caption)`, `file(path, caption)`, `drive(path)` (no-op without drive), `pending()`, `run(stop)` (drains due rows; backoff 5 s ×2 up to 10 min; non-retryable or missing file → drop with log), `flush(timeout_s)`, `set_clients(telegram, drive)`.
 - `commands.py`: `handle(guard, text: str) -> str`. Commands (case-insensitive, `@botname` suffix allowed): `/help` `/start` `/status` `/arm` `/disarm` `/mode silent|deter|lockdown` `/snap` `/listen [s≤60, default 10]` `/warn [text]` `/say text` `/lock` `/log [n≤10, default 5]`. Unknown → short help hint. `/status` formats `Status` into ~8 lines (state, mode, since, sensors, battery/AC, last incident, queued messages).
 
-### `peephole/ui/` — see `docs/DESIGN.md` for the visual spec
+### `peephole/ui/` — see `docs/UI.md` for the visual spec
 `theme.py` (tokens + QSS), `icons.py` (QPainter-drawn app/tray icons per state, pill indicator pixmaps), `widgets.py` (Toggle, Segmented, Plate, Stamp, Section), `overlay.py` (WarningOverlay; implements UiHooks via signals), `pin_dialog.py` (`ask_pin(parent, settings, guard) -> bool`; every wrong PIN while armed → `guard.trigger(Trigger("pin", "wrong PIN entered", now))`; 5 wrong → 60 s lockout), `tray.py`, `dashboard.py`, `wizard.py`.
 
 ### `peephole/app.py` + `__main__.py`
