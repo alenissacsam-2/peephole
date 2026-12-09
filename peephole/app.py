@@ -9,6 +9,8 @@ import threading
 import time
 from pathlib import Path
 
+import keyring
+
 from peephole import config, paths, secretstore
 from peephole.core import supervise as sup
 from peephole.core.store import Store
@@ -68,6 +70,8 @@ def setup_logging(redactor: RedactFilter) -> None:
 
 
 def autostart_command() -> str:
+    if getattr(sys, "frozen", False):  # installed build: the exe is the app
+        return f'"{sys.executable}" --minimized'
     exe = Path(sys.executable)
     pyw = exe.with_name("pythonw.exe") if exe.name.lower() == "python.exe" else exe
     return f'"{pyw}" "{REPO_ROOT / "launch.pyw"}" --minimized'
@@ -236,7 +240,7 @@ def selfcheck(out=print) -> int:
     token = chat = None
     try:
         token, chat = secretstore.get("telegram_token"), secretstore.get("telegram_chat_id")
-        line("keyring", "ok (read)")
+        line("keyring", f"ok (read, {type(keyring.get_keyring()).__module__})")
     except Exception as e:  # noqa: BLE001
         line("keyring", f"FAIL: {type(e).__name__}")
         ok = False
@@ -374,7 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--selfcheck", action="store_true", help="print a hardware/config report and exit")
     args = ap.parse_args(argv)
     if args.selfcheck:
-        return selfcheck()
+        if sys.stdout is not None:
+            return selfcheck()
+        lines: list[str] = []  # windowed build has no console: write the report to a file instead
+        code = selfcheck(lines.append)
+        (paths.home() / "selfcheck.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return code
     _REDACTOR.add(secretstore.get("telegram_token"), secretstore.get("telegram_chat_id"))
     setup_logging(_REDACTOR)
     sup.install_excepthooks()

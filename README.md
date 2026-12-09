@@ -4,11 +4,23 @@ Peephole is a Windows tray app that watches the laptop while you're away. When s
 
 ## Install
 
+1. Download `Peephole-Setup-x.y.z.exe` from the GitHub Releases page and run it. No admin rights are needed.
+2. The installer is unsigned, so Windows SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway.
+3. Leave "Launch Peephole" ticked. The first run opens setup.
+
+cloudflared is bundled, so `/live` video works without a separate download.
+
+## Run from source
+
 You need Windows 10 or 11, Python 3.12 and uv.
 
 1. Open a terminal in the project folder and run `uv sync`.
 2. Run `uv run python -m peephole`.
 3. The first run opens setup.
+
+## Build the installer
+
+Run `powershell -File packaging\build.ps1`. It needs Inno Setup 6 and writes `dist\Peephole-Setup-<version>.exe`.
 
 ## Set up Telegram
 
@@ -134,6 +146,8 @@ Run this from the project folder:
 ```
 uv run python -m peephole --selfcheck
 ```
+
+The installed app has no console, so `Peephole.exe --selfcheck` writes the same report to `selfcheck.txt` in the data folder.
 
 It prints one line per item:
 

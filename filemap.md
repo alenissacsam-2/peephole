@@ -41,4 +41,10 @@
 - `peephole/ui/dashboard.py` — main window
 - `peephole/ui/wizard.py` — first-run setup
 - `peephole/ui/preview.py` — visual preview of widgets/screens with a stub guard
+- `packaging/build.ps1` — one-click build: PyInstaller, cloudflared download, Inno Setup
+- `packaging/peephole.spec` — PyInstaller onedir windowed spec
+- `packaging/peephole.iss` — Inno Setup per-user installer script
+- `packaging/make_icon.py` — renders `peephole.ico` from the app glyph
+- `packaging/peephole.ico` — generated app icon
+- `packaging/THIRD_PARTY.txt` — notice for bundled cloudflared, installed next to the exe
 - `tests/` — pytest suite; `conftest.py` isolates `PEEPHOLE_HOME` and the keyring; one `test_<module>.py` per module

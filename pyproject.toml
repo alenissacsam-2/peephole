@@ -19,7 +19,11 @@ dependencies = [
 package = false
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = [
+    "pyinstaller>=6.22.3",
+    "pytest",
+    "ruff",
+]
 
 [tool.ruff]
 line-length = 110

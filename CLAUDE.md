@@ -7,6 +7,7 @@ Windows-only Python 3.12 desktop app (PySide6 + OpenCV), managed with uv.
 - Run: `uv run python -m peephole` (add `--minimized` for tray only, `--selfcheck` for a hardware/config report)
 - UI preview: `uv run python -m peephole.ui.preview`
 - Test: `uv run pytest -q`
+- Build installer: `powershell -File packaging\build.ps1` (needs Inno Setup 6; writes `dist\Peephole-Setup-<version>.exe`)
 - Lint: `uv run ruff check` and `uv run ruff format --check`
 
 ## Rules

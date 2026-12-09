@@ -214,3 +214,9 @@ def test_selfcheck_keyring_raises(monkeypatch):
 
     _probes(monkeypatch, boom, {})
     assert _run()[0] == 1
+
+
+def test_autostart_command_frozen(monkeypatch):
+    monkeypatch.setattr(app.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(app.sys, "executable", r"C:\Apps\Peephole\Peephole.exe")
+    assert app.autostart_command() == r'"C:\Apps\Peephole\Peephole.exe" --minimized'
