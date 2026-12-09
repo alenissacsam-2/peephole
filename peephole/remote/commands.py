@@ -4,18 +4,23 @@ from __future__ import annotations
 
 from datetime import datetime
 
-HELP = (
-    "/status - Current state\n"
-    "/arm - Start guarding now\n"
-    "/disarm - Stop guarding\n"
-    "/mode silent|deter|lockdown - Set response\n"
-    "/snap - Photo from camera\n"
-    "/listen [s] - Record audio clip\n"
-    "/warn [text] - Show warning screen\n"
-    "/say text - Speak on laptop\n"
-    "/lock - Lock the laptop\n"
-    "/log [n] - Recent incidents"
+# (command, arguments, what it does): one list for /help and Telegram's "/" menu
+COMMANDS = (
+    ("status", "", "Current state"),
+    ("arm", "", "Start guarding now"),
+    ("disarm", "", "Stop guarding"),
+    ("mode", "silent|deter|lockdown", "Set response"),
+    ("snap", "", "Photo from camera"),
+    ("live", "[min]|stop", "Live camera view in this chat"),
+    ("listen", "[s]", "Record audio clip"),
+    ("warn", "[text]", "Show warning screen"),
+    ("say", "text", "Speak on laptop"),
+    ("lock", "", "Lock the laptop"),
+    ("log", "[n]", "Recent incidents"),
+    ("help", "", "List commands"),
 )
+HELP = "\n".join(f"/{c}{' ' + a if a else ''} - {d}" for c, a, d in COMMANDS)
+MENU = [(c, f"{d} · /{c} {a}" if a else d) for c, a, d in COMMANDS]
 _HINT = "Unknown command. Send /help for the list."
 _MODES = ("silent", "deter", "lockdown")
 _SENSORS = (("camera", "Camera"), ("input", "Input"), ("power", "Charger"), ("mic", "Mic"))
@@ -117,6 +122,11 @@ def handle(guard, text: str) -> str:
         return guard.set_mode(mode, src) if mode in _MODES else "Usage: /mode silent|deter|lockdown"
     if cmd == "/snap":
         return guard.snap(src)
+    if cmd == "/live":
+        if arg.lower() == "stop":
+            return guard.live(0, src)
+        n = _int_arg(arg, 5, 10)
+        return guard.live(n * 60, src) if n else "Usage: /live [minutes 1-10] or /live stop"
     if cmd == "/listen":
         n = _int_arg(arg, 10, 60)
         return guard.listen(n, src) if n else "Usage: /listen [seconds 1-60]"

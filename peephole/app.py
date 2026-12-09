@@ -129,7 +129,11 @@ class Runtime:
             return
         self._poller_stop = threading.Event()
         poller = TelegramPoller(
-            self.tg, self.store, lambda text: commands.handle(self.guard, text), started_at=time.time()
+            self.tg,
+            self.store,
+            lambda text: commands.handle(self.guard, text),
+            started_at=time.time(),
+            menu=commands.MENU,
         )
         sup.supervise("telegram", poller.run, self._poller_stop)
 

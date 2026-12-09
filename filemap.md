@@ -40,4 +40,4 @@
 - `peephole/ui/dashboard.py` — main window
 - `peephole/ui/wizard.py` — first-run setup
 - `peephole/ui/preview.py` — visual preview of widgets/screens with a stub guard
-- `tests/` — pytest suite; `conftest.py` isolates `PEEPHOLE_HOME`
+- `tests/` — pytest suite; `conftest.py` isolates `PEEPHOLE_HOME` and the keyring; one `test_<module>.py` per module

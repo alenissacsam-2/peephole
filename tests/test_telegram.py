@@ -215,3 +215,37 @@ def test_discover_chat_name_fallback_and_timeout():
     stop = threading.Event()
     stop.set()
     assert discover_chat(TOKEN, 5, stop, FakeSession(Resp())) is None
+
+
+def test_set_commands_and_edit_photo(tmp_path):
+    p = tmp_path / "a.jpg"
+    p.write_bytes(b"x")
+    c, s = client(Resp(200, {"ok": True, "result": {"message_id": 9}}))
+    c.set_commands([("status", "Current state")])
+    assert s.calls[0]["url"].endswith("/setMyCommands")
+    assert '"command": "status"' in s.calls[0]["data"]["commands"]
+    assert c.send_photo(p, "c") == {"message_id": 9}
+    c.edit_photo(9, p, "cap")
+    d = s.calls[2]
+    assert d["url"].endswith("/editMessageMedia") and d["data"]["message_id"] == 9
+    assert "attach://photo" in d["data"]["media"] and set(d["files"]) == {"photo"}
+
+
+def test_poller_sets_menu_once_and_survives_failure():
+    stop = threading.Event()
+    c = FakeClient([[], []], stop)
+    menus = []
+    c.set_commands = lambda m: menus.append(m)
+    TelegramPoller(c, KV(), lambda t: None, time.time(), menu=[("help", "List")]).run(stop)
+    assert menus == [[("help", "List")]]
+
+    stop2 = threading.Event()
+    c2 = FakeClient([[]], stop2)
+
+    def bad(m):
+        raise TelegramError("setMyCommands: HTTP 400", False)
+
+    c2.set_commands = bad
+    p = TelegramPoller(c2, KV(), lambda t: None, time.time(), menu=[("help", "List")])
+    p.run(stop2)
+    assert p.menu is None and c2.offsets == [None]  # polling went on

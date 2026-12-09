@@ -56,7 +56,7 @@ A PIN is needed to disarm, to quit, or to change settings while armed. Disarming
 
 ## Phone commands
 
-Send these to your bot. Commands are not case-sensitive.
+Send these to your bot, or type `/` in the chat to pick one from the menu. Commands are not case-sensitive.
 
 | Command | What it does |
 |---|---|
@@ -65,7 +65,8 @@ Send these to your bot. Commands are not case-sensitive.
 | `/disarm` | Stops guarding. |
 | `/mode silent\|deter\|lockdown` | Sets the response mode. |
 | `/snap` | Takes a photo from the camera and sends it. |
-| `/listen [s]` | Records an audio clip and sends it. Seconds from 1 to 60, default 10. |
+| `/live [min]` | Shows the camera live in the chat: one photo that refreshes every 3 seconds. Minutes from 1 to 10, default 5. `/live stop` ends it. Frames are not saved. |
+| `/listen [s]` | Records an audio clip, raises its volume and sends it. Seconds from 1 to 60, default 10. |
 | `/warn [text]` | Shows the warning screen and speaks it, with the text you give or the default warning. |
 | `/say text` | Speaks the text on the laptop. |
 | `/lock` | Locks the laptop. |

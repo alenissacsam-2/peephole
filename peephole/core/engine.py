@@ -1,5 +1,6 @@
 """Guard: state machine, incident pipeline, responses."""
 
+import contextlib
 import logging
 import math
 import queue
@@ -63,6 +64,7 @@ def _now() -> datetime:
 class Guard:
     TICK_S = 1.0
     OWNER_CHECK_S = 2.0  # while the warning is up, look for the owner's face this often
+    LIVE_FRAME_S = 3.0  # live view refresh; Telegram rate-limits faster edits
 
     def __init__(self, settings: Settings, store, outbox, ui: UiHooks | None, camera=None, faces=None):
         self.settings = settings
@@ -93,6 +95,8 @@ class Guard:
         self._overlay_until: float | None = None
         self._owner_check_at = 0.0
         self._owner_check_queued = False
+        self._live_until = 0.0
+        self._live_running = False
         self._last_hb = 0.0
         self._purged_on = None
         self._want_awake = False
@@ -452,8 +456,8 @@ class Guard:
 
     def _release_camera(self) -> None:
         with self._lock:
-            watching = "camera" in self._watchers
-        if not watching:
+            keep = "camera" in self._watchers or self._live_running
+        if not keep:
             self.camera.close()
 
     def _owner_check_job(self) -> None:
@@ -530,6 +534,77 @@ class Guard:
         self.outbox.photos([p], f"Snapshot · {at:%H:%M:%S}\nFace: {tag}")
         if self.settings.drive_enabled:
             self.outbox.drive(p)
+
+    def live(self, seconds: int, source: str) -> str:
+        """Refresh one photo in the chat every LIVE_FRAME_S until `seconds` pass; 0 stops."""
+        seconds = min(max(int(seconds), 0), 600)
+        with self._lock:
+            was_on = self._live_until > time.monotonic()
+            self._live_until = time.monotonic() + seconds
+            start = seconds > 0 and not self._live_running
+            if start:
+                self._live_running = True
+        if start:
+            threading.Thread(target=self._live_loop, name="live", daemon=True).start()
+        if not seconds:
+            return "Live view stopped." if was_on else "Live view isn't running."
+        until = _now() + timedelta(seconds=seconds)
+        return f"Live view {'extended' if was_on else 'starting'}, until {until:%H:%M}."
+
+    def _live_loop(self) -> None:
+        msg_id, fails = None, 0
+        try:
+            while True:
+                with self._lock:
+                    until = self._live_until
+                    if self._stop.is_set() or time.monotonic() >= until:
+                        self._live_running = False
+                        break
+                t0, wait = time.monotonic(), 0.0
+                box, done = [], threading.Event()
+                self._jobs.put(partial(self._live_frame_job, box, done))
+                done.wait(15)
+                if not box:
+                    self._end_live("Live view stopped: camera unavailable.")
+                    continue
+                left = max(0, int(until - time.monotonic()))
+                caption = f"Live · {_now():%H:%M:%S} · {left // 60}:{left % 60:02d} left · /live stop"
+                try:
+                    msg_id = self.outbox.live_photo(box[0], caption, msg_id)
+                    fails = 0
+                except Exception as e:  # noqa: BLE001
+                    log.warning("live frame failed: %s", e)
+                    wait = getattr(e, "retry_after", None) or 0.0
+                    fails += 1
+                    if fails >= 5:
+                        self._end_live("Live view stopped: Telegram isn't reachable.")
+                self._stop.wait(max(wait, self.LIVE_FRAME_S - (time.monotonic() - t0)))
+        except Exception:
+            log.exception("live view failed")
+            with self._lock:
+                self._live_running = False
+        finally:
+            self._jobs.put(self._end_live_job)
+
+    def _end_live(self, why: str) -> None:
+        with self._lock:
+            self._live_until = 0.0
+        self.outbox.message(why)
+
+    def _live_frame_job(self, box: list, done: threading.Event) -> None:
+        try:
+            img = self._grab()
+            d = _mkdir(paths.snaps_dir) if img is not None else None
+            p = d and self._save(img, d / "live.jpg", [f"PEEPHOLE · {_now():%Y-%m-%d %H:%M:%S}", "live view"])
+            if p:
+                box.append(p)
+        finally:
+            done.set()
+
+    def _end_live_job(self) -> None:
+        self._release_camera()
+        with contextlib.suppress(OSError):
+            (paths.snaps_dir() / "live.jpg").unlink(missing_ok=True)  # live frames aren't kept
 
     def listen(self, seconds: int, source: str) -> str:
         seconds = min(max(int(seconds), 1), 60)

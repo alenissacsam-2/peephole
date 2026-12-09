@@ -36,6 +36,17 @@ class Outbox:
                 return
         self.store.outbox_add("drive", "drive", {"path": str(path)})
 
+    def live_photo(self, path, caption: str, message_id: int | None) -> int:
+        """Sent now, never queued: the first frame is a new photo, later frames replace it."""
+        with self._lock:
+            tg = self._telegram
+        if tg is None:
+            raise RuntimeError("Telegram isn't connected")
+        if message_id is None:
+            return tg.send_photo(path, caption)["message_id"]
+        tg.edit_photo(message_id, path, caption)
+        return message_id
+
     def pending(self) -> int:
         return self.store.outbox_pending()
 

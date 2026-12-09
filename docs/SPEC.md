@@ -8,7 +8,7 @@ Windows anti-theft utility. Owner arms it and leaves (a day up to a 10-day trip)
 3. Triggers while armed: keyboard/mouse input, camera motion (low fps), charger unplugged, wrong PIN.
 4. Incident = timestamped, stamped photos + audio clip + reason log, deduplicated by cooldown, capped per hour.
 5. Response modes: `silent` (capture + alert), `deter` (+ full-screen warning + spoken warning, default), `lockdown` (+ spoken warning + Windows lock after the first photo).
-6. Telegram commands: /status /arm /disarm /mode /snap /listen /warn /say /lock /log /help.
+6. Telegram commands: /status /arm /disarm /mode /snap /live /listen /warn /say /lock /log /help.
 7. Survives: display off, no network (persistent outbox), no camera/mic (degrades), crashes in a thread (supervised restart), reboot (re-arms if it was armed, with autostart on).
 8. Low CPU: no per-frame ML. Motion = 160×120 grayscale diff at ~2 fps. Faces only on captured photos.
 
@@ -121,7 +121,7 @@ set_mode(mode: str, source: str) -> str
 status() -> Status
 trigger(t: Trigger) -> None                            # ignored unless ARMED
 test_alert() -> str                                    # runs a full incident with kind "test", any state
-snap(source) -> str; listen(seconds: int, source) -> str
+snap(source) -> str; live(seconds: int, source) -> str (0 stops; one photo edited every LIVE_FRAME_S, frames not kept); listen(seconds: int, source) -> str
 warn(text: str | None, source) -> str; say(text: str, source) -> str; lock(source) -> str
 recent_incidents(n: int) -> list[dict]
 apply_settings(s: Settings) -> None                    # restarts sensors whose settings changed
@@ -143,10 +143,10 @@ Owned threads (via `supervise`): engine tick (1 s: arming countdown, incident cl
 Startup: if kv `armed == "1"` → arm immediately and send "Peephole restarted and is still armed (mode …)".
 
 ### `peephole/remote/`
-- `telegram.py`: `TelegramError(Exception, retryable: bool)`. `TelegramClient(token, chat_id, session=None)`: `get_me()`, `send_message(text)`, `send_photo(path, caption)`, `send_media_group(paths, caption)` (≤10; caption on first), `send_document(path, caption)`, `get_updates(offset, timeout=25)`. 429/5xx/network → retryable; 400/401/403 → not. `TelegramPoller(client, store, handle: Callable[[str], str | None], started_at: float)`, `run(stop)`: long-poll, persist offset in kv `tg_offset`, only messages from `chat_id`, drop messages older than `started_at - 60`, reply with `handle`'s return. `discover_chat(token, timeout_s=120, stop=None) -> tuple[str, str] | None` returns (chat_id, display name) of the first /start (wizard).
+- `telegram.py`: `TelegramError(Exception, retryable: bool)`. `TelegramClient(token, chat_id, session=None)`: `get_me()`, `send_message(text)`, `send_photo(path, caption)`, `send_media_group(paths, caption)` (≤10; caption on first), `send_document(path, caption)`, `get_updates(offset, timeout=25)`, `set_commands(commands)`, `edit_photo(message_id, path, caption)`; `send_photo` returns the sent message. 429/5xx/network → retryable; 400/401/403 → not. `TelegramPoller(client, store, handle: Callable[[str], str | None], started_at: float, menu=None)`, `run(stop)`: sets the "/" command menu once, then long-poll, persist offset in kv `tg_offset`, only messages from `chat_id`, drop messages older than `started_at - 60`, reply with `handle`'s return. `discover_chat(token, timeout_s=120, stop=None) -> tuple[str, str] | None` returns (chat_id, display name) of the first /start (wizard).
 - `drive.py`: `DriveUploader(client_path, token_json: str | None)`: `connect_interactive() -> str` (InstalledAppFlow, scope `drive.file`, `run_local_server(port=0)`, returns creds JSON for keyring), `upload(path) -> str` (multipart upload into folder "Peephole", created once and its id cached in kv `drive_folder`), refreshes tokens and returns updated creds JSON via `token_json` attribute.
-- `outbox.py`: `Outbox(store, telegram: TelegramClient | None, drive: DriveUploader | None)`: `message(text)`, `photos(paths, caption)`, `file(path, caption)`, `drive(path)` (no-op without drive), `pending()`, `run(stop)` (drains due rows; backoff 5 s ×2 up to 10 min; non-retryable or missing file → drop with log), `flush(timeout_s)`, `set_clients(telegram, drive)`.
-- `commands.py`: `handle(guard, text: str) -> str`. Commands (case-insensitive, `@botname` suffix allowed): `/help` `/start` `/status` `/arm` `/disarm` `/mode silent|deter|lockdown` `/snap` `/listen [s≤60, default 10]` `/warn [text]` `/say text` `/lock` `/log [n≤10, default 5]`. Unknown → short help hint. `/status` formats `Status` into ~8 lines (state, mode, since, sensors, battery/AC, last incident, queued messages).
+- `outbox.py`: `Outbox(store, telegram: TelegramClient | None, drive: DriveUploader | None)`: `message(text)`, `photos(paths, caption)`, `file(path, caption)`, `drive(path)` (no-op without drive), `live_photo(path, caption, message_id) -> int` (sent now, not queued), `pending()`, `run(stop)` (drains due rows; backoff 5 s ×2 up to 10 min; non-retryable or missing file → drop with log), `flush(timeout_s)`, `set_clients(telegram, drive)`.
+- `commands.py`: `handle(guard, text: str) -> str`. Commands (case-insensitive, `@botname` suffix allowed): `/help` `/start` `/status` `/arm` `/disarm` `/mode silent|deter|lockdown` `/snap` `/live [min≤10, default 5]|stop` `/listen [s≤60, default 10]` `/warn [text]` `/say text` `/lock` `/log [n≤10, default 5]`. Unknown → short help hint. `/status` formats `Status` into ~8 lines (state, mode, since, sensors, battery/AC, last incident, queued messages).
 
 ### `peephole/ui/` — see `docs/UI.md` for the visual spec
 `theme.py` (tokens + QSS), `icons.py` (QPainter-drawn app/tray icons per state, pill indicator pixmaps), `widgets.py` (Toggle, Segmented, Plate, Stamp, Section), `overlay.py` (WarningOverlay; implements UiHooks via signals), `pin_dialog.py` (`ask_pin(parent, settings, guard) -> bool`; every wrong PIN while armed → `guard.trigger(Trigger("pin", "wrong PIN entered", now))`; 5 wrong → 60 s lockout), `tray.py`, `dashboard.py`, `wizard.py`.

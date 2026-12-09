@@ -64,16 +64,31 @@ class TelegramClient:
             timeout=(10, 30),
         )
 
-    def _upload(self, method: str, field: str, path, caption: str) -> None:
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        """Fill the menu Telegram shows when you type "/"."""
+        menu = [{"command": c, "description": d[:256]} for c, d in commands]
+        self._call("setMyCommands", data={"commands": json.dumps(menu)}, timeout=(10, 30))
+
+    def edit_photo(self, message_id: int, path, caption: str = "") -> None:
+        """Swap the photo of a message already sent (live view)."""
+        media = {"type": "photo", "media": "attach://photo", "caption": caption[:MAX_CAPTION]}
         with open(path, "rb") as f:
             self._call(
+                "editMessageMedia",
+                data={"chat_id": self.chat_id, "message_id": message_id, "media": json.dumps(media)},
+                files={"photo": (Path(path).name, f)},
+            )
+
+    def _upload(self, method: str, field: str, path, caption: str):
+        with open(path, "rb") as f:
+            return self._call(
                 method,
                 data={"chat_id": self.chat_id, "caption": caption[:MAX_CAPTION]},
                 files={field: (Path(path).name, f)},
             )
 
-    def send_photo(self, path, caption: str = "") -> None:
-        self._upload("sendPhoto", "photo", path, caption)
+    def send_photo(self, path, caption: str = "") -> dict:
+        return self._upload("sendPhoto", "photo", path, caption) or {}
 
     def send_document(self, path, caption: str = "") -> None:
         self._upload("sendDocument", "document", path, caption)
@@ -102,12 +117,29 @@ class TelegramClient:
 
 
 class TelegramPoller:
-    def __init__(self, client, store, handle: Callable[[str], str | None], started_at: float):
+    def __init__(
+        self,
+        client,
+        store,
+        handle: Callable[[str], str | None],
+        started_at: float,
+        menu: list[tuple[str, str]] | None = None,
+    ):
         self.client = client
         self.store = store
         self.handle = handle
         self.started_at = started_at
+        self.menu = menu
         self.health = "ok"
+
+    def _set_menu(self) -> None:
+        try:
+            self.client.set_commands(self.menu)
+            self.menu = None
+        except TelegramError as e:
+            log.warning("could not set the command menu: %s", e)
+            if not e.retryable:
+                self.menu = None  # a bad menu must not be retried forever
 
     def _offset(self) -> int | None:
         v = self.store.get("tg_offset")
@@ -131,6 +163,8 @@ class TelegramPoller:
     def run(self, stop: threading.Event) -> None:
         delay = 5.0
         while not stop.is_set():
+            if self.menu:
+                self._set_menu()
             try:
                 updates = self.client.get_updates(self._offset(), timeout=25)
                 for u in updates:

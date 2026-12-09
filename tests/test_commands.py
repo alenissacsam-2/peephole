@@ -139,3 +139,21 @@ def test_help_and_unknown():
         assert "/status" in handle(g, t)
     assert "/help" in handle(g, "/nope") and "/help" in handle(g, "hello") and "/help" in handle(g, "")
     assert g.calls == []
+
+
+def test_live_parsing():
+    g = FakeGuard()
+    assert handle(g, "/live") == "live ok" and g.calls[-1][1] == (300, "telegram")
+    handle(g, "/live 2")
+    assert g.calls[-1][1] == (120, "telegram")
+    handle(g, "/live stop")
+    assert g.calls[-1][1] == (0, "telegram")
+    assert handle(g, "/live 99").startswith("Usage: /live")
+
+
+def test_help_and_menu_share_one_list():
+    from peephole.remote.commands import HELP, MENU
+
+    assert "/live [min]|stop - Live camera view in this chat" in HELP.splitlines()
+    assert ("status", "Current state") in MENU
+    assert all(c.islower() and len(d) <= 256 for c, d in MENU)

@@ -72,6 +72,10 @@ class FakeOutbox:
     def pending(self):
         return 0
 
+    def live_photo(self, path, caption, message_id):
+        self.calls.append(("live_photo", Path(path).exists(), caption, message_id))
+        return 1
+
 
 class FakeUi:
     def __init__(self, calls):
@@ -368,3 +372,30 @@ def test_capture_job_runs_off_the_caller_thread(env):
     assert wait_for(lambda: incident_done(g))
     assert seen and all(n == "capture" for n in seen)
     assert engine.MAX_REASONS == 20
+
+
+def test_live_view_sends_then_replaces_one_photo(env, monkeypatch):
+    from peephole import paths
+
+    monkeypatch.setattr(Guard, "LIVE_FRAME_S", 0.05)
+    g = env()
+    assert g.live(60, "telegram").startswith("Live view starting, until ")
+    assert g.live(120, "telegram").startswith("Live view extended")
+    assert wait_for(lambda: kinds(env.calls).count("live_photo") >= 3)
+    frames = [c for c in env.calls if c[0] == "live_photo"]
+    assert frames[0][3] is None and frames[1][3] == 1  # first a new photo, then edits of it
+    assert all(f[1] for f in frames) and "/live stop" in frames[0][2]
+    assert g.live(0, "telegram") == "Live view stopped."
+    assert wait_for(lambda: not g._live_running)
+    assert wait_for(lambda: not (paths.snaps_dir() / "live.jpg").exists())
+    assert not g.camera.is_open
+    assert g.live(0, "telegram") == "Live view isn't running."
+
+
+def test_live_view_without_camera_stops_with_a_message(env, monkeypatch):
+    monkeypatch.setattr(Guard, "LIVE_FRAME_S", 0.05)
+    g = env(camera=FakeCamera(ok=False))
+    g.live(60, "telegram")
+    assert wait_for(lambda: ("message", "Live view stopped: camera unavailable.") in env.calls)
+    assert wait_for(lambda: not g._live_running)
+    assert "live_photo" not in kinds(env.calls)
