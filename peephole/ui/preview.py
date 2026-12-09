@@ -48,7 +48,7 @@ class StubGuard:
             armed_since=datetime.now().astimezone(),
             arming_left_s=None,
             active_incident=None,
-            sensors={"camera": "ok", "input": "ok", "power": "ok", "telegram": "ok", "drive": "off"},
+            sensors={"camera": "ok", "input": "ok", "power": "ok", "telegram": "ok"},
             last_incident=None,
         )
 

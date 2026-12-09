@@ -46,7 +46,7 @@ Title row: peephole glyph + "Peephole". Then the Plate. Then these sections:
 2. Sensors: Camera watch (toggle), Keyboard and mouse (toggle), Charger unplugged (toggle), Motion sensitivity (slider 1–10 with numeric value).
 3. Timing: Arm delay, Cooldown, Photos per incident, Audio clip (seconds, 0 = off). Compact spin boxes with units.
 4. Warning: one-line text field for the warning message + "Preview" button (shows the overlay for 5 s, speaks it).
-5. Phone: Telegram row ("Connected to @bot" in ink, or an error in error-ink plus a "Fix" button that opens the wizard's Telegram step), "Send test message" button. Google Drive toggle with a status line.
+5. Phone: Telegram row ("Connected to @bot" in ink, or an error in error-ink plus a "Fix" button that opens the wizard's Telegram step), "Send test message" button.
 6. Incidents: latest 20. Row = 44×33 thumbnail, title (reason, face tag), meta line (time · n photos · audio s · merged n), stamp on the right. Click opens the photo; a context action opens its folder. Empty state: "No incidents yet. Use Test alert to see what your phone receives."
 7. Footer: Start with Windows (toggle), "Open captures folder", "Run setup again", version text.
 Changing a setting saves at once (debounced 400 ms) and calls `guard.apply_settings`. While armed, opening the dashboard from the tray asks for the PIN first, and so do Disarm and changing settings.
@@ -58,10 +58,9 @@ Icon drawn by `icons.py`, 16 and 32 px: disarmed = ink ring with an ink pupil on
 One frameless, always-on-top, full-screen window per screen; cobalt background; an enamel inner border inset 24 px (radius 18) with screws. Centre stack: peephole glyph (72 px ring, 3 px stroke, 22 px pupil), "PRIVATE" (14 px caps, 0.2em tracking, cobalt-ink), message (34 px semibold white, max width 760, centred, wraps), sub line (15 px cobalt-ink). Fades in over 180 ms. Ignores Esc and close (closeEvent ignored while active). Hidden by `hide_warning()`, by disarm, or after `overlay_seconds`. `show_warning`/`hide_warning` are safe to call from any thread (they emit Qt signals).
 
 ## Wizard (`ui/wizard.py`), 520×620
-Steps: Welcome → PIN → Telegram → Google Drive (optional) → Reference photos → Ready. Each step: 20 px title, 13 px ink-2 body (≤3 short lines), content, footer with Back (ghost) and Continue (cobalt). Errors show inline under the field in error-ink and say how to recover.
-- Welcome: what it does and that everything stays on this laptop except what it sends to your Telegram (and Drive if you turn it on).
+Steps: Welcome → PIN → Telegram → Reference photos → Ready. Each step: 20 px title, 13 px ink-2 body (≤3 short lines), content, footer with Back (ghost) and Continue (cobalt). Errors show inline under the field in error-ink and say how to recover.
+- Welcome: what it does and that everything stays on this laptop except what it sends to your Telegram.
 - PIN: PIN + confirm (masked, 4–12 digits). "You'll need this to disarm or quit on this laptop."
 - Telegram: 3 numbered short instructions (open @BotFather, /newbot, paste the token). Token field (masked) + "Check" → "Found @name". Then "Send /start to @name in Telegram" with live waiting text → "Found chat: Alen" → "Use this chat" → sends "Peephole is connected." Token and chat id go to keyring only.
-- Drive: "Skip" is prominent. "Choose client file…" (the OAuth desktop client JSON) → "Connect" (opens the browser) → "Connected" status.
-- Reference photos: 320×240 live preview (QTimer, ~15 fps, only on this step), count 5–10 (default 8), "Start capture" takes one frame per 0.8 s and keeps only frames with exactly one face. Progress "5 of 8". "Retake". Then trains the face model and sends the photos to Telegram (and Drive).
+- Reference photos: 320×240 live preview (QTimer, ~15 fps, only on this step), count 5–10 (default 8), "Start capture" takes one frame per 0.8 s and keeps only frames with exactly one face. Progress "5 of 8". "Retake". Then trains the face model and sends the photos to Telegram.
 - Ready: response mode segmented, arm delay, "Arm now" (cobalt) and "Finish".

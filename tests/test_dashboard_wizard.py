@@ -108,25 +108,6 @@ def test_wizard_pin_validation(app):
     w.close()
 
 
-def test_wizard_drive_step_can_be_skipped(app):
-    class NoCamera:
-        def __init__(self, index):
-            pass
-
-        def open(self):
-            return False
-
-        def close(self):
-            pass
-
-    w = Wizard(Settings(), camera_factory=NoCamera)
-    w._go(w._steps.index("drive"))
-    assert w.next_button.isEnabled() and w.next_button.text() == "Skip"
-    w.next_button.click()
-    assert w._step() == "photos"
-    w.close()
-
-
 def test_wizard_resumes_with_saved_telegram(app):
     from peephole import secretstore
 

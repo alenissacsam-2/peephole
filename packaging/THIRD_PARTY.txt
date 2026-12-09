@@ -6,5 +6,5 @@ cloudflared (cloudflared.exe)
   It is used only for the optional /live video tunnel.
 
 Peephole's own Python dependencies (PySide6/Qt under LGPLv3, OpenCV under Apache-2.0,
-NumPy, pywin32, keyring, requests, google-auth, sounddevice) are bundled in unmodified form;
+NumPy, pywin32, keyring, requests, sounddevice) are bundled in unmodified form;
 see each project for its license.

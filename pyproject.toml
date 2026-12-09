@@ -11,8 +11,6 @@ dependencies = [
     "pywin32",
     "keyring",
     "requests",
-    "google-auth",
-    "google-auth-oauthlib",
 ]
 
 [tool.uv]

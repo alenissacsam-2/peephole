@@ -8,9 +8,6 @@ ROOT = Path(SPECPATH).parent
 hidden = collect_submodules("peephole") + (
     ["win32com.client", "pythoncom", "pywintypes", "win32job", "win32api", "win32con", "win32event"]
     + ["sounddevice", "_sounddevice_data", "keyring.backends.Windows", "win32ctypes.core"]
-    + collect_submodules("google.auth")
-    + collect_submodules("google_auth_oauthlib")
-    + collect_submodules("requests_oauthlib")
 )
 datas = collect_data_files("cv2", includes=["data/*.xml"]) + collect_data_files("_sounddevice_data")
 

@@ -72,4 +72,9 @@ def test_warning_text():
 
 
 def test_all_defaults_have_fields():
-    assert len(asdict(config.Settings())) == 22
+    assert len(asdict(config.Settings())) == 21
+
+
+def test_old_config_with_removed_drive_key_loads():
+    _write({"drive_enabled": True, "arm_delay_s": 45})
+    assert config.load() == config.Settings(arm_delay_s=45)

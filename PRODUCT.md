@@ -22,7 +22,7 @@ Cheap sensors (input-idle polling, low-fps grayscale motion, charger unplug) ope
 
 ## Constraints (confirmed)
 
-- Everything is processed and stored on the device. Telegram is the alert channel; Google Drive is an optional upload target the owner turns on.
+- Everything is processed and stored on the device. Telegram is the only remote channel.
 - No paid APIs. No hard-coded secrets.
 - Low CPU while armed. Keeps working with the display off.
 - Owner face match only tags captures; it never silences alerts.

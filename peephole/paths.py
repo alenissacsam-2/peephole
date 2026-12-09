@@ -42,7 +42,3 @@ def snaps_dir() -> Path:
 
 def refs_dir() -> Path:
     return _mkdir(home() / "refs")
-
-
-def drive_client_path() -> Path:
-    return home() / "drive_client.json"

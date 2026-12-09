@@ -32,7 +32,6 @@ class Settings:
     warning_text: str = DEFAULT_WARNING
     speak_warning: bool = True
     overlay_seconds: int = 120
-    drive_enabled: bool = False
     heartbeat_hours: int = 24
     retention_days: int = 30
     start_with_windows: bool = False

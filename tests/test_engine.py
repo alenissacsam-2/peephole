@@ -68,9 +68,6 @@ class FakeOutbox:
     def file(self, path, caption):
         self.calls.append(("file", str(path), caption))
 
-    def drive(self, path):
-        self.calls.append(("drive", str(path)))
-
     def pending(self):
         return 0
 

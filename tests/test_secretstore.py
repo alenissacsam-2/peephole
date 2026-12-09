@@ -15,11 +15,11 @@ def fake_keyring(monkeypatch):
 
 
 def test_set_get_delete(fake_keyring):
-    secretstore.set("drive_token", "v")
-    assert fake_keyring == {("Peephole", "drive_token"): "v"}
-    assert secretstore.get("drive_token") == "v"
-    secretstore.delete("drive_token")
-    assert secretstore.get("drive_token") is None
+    secretstore.set("other_key", "v")
+    assert fake_keyring == {("Peephole", "other_key"): "v"}
+    assert secretstore.get("other_key") == "v"
+    secretstore.delete("other_key")
+    assert secretstore.get("other_key") is None
 
 
 def test_env_override(fake_keyring, monkeypatch):

@@ -412,9 +412,6 @@ class Guard:
         if wav[0]:
             files.append(str(wav[0]))
             self.outbox.file(wav[0], f"#{inc_id} · {s.audio_seconds} s audio")
-        if s.drive_enabled:
-            for f in files:
-                self.outbox.drive(f)
 
         face = "unknown" if "unknown" in tags else "owner" if "owner" in tags else "no face"
         photos = [f for f in files if f.endswith(".jpg")]
@@ -536,8 +533,6 @@ class Guard:
             self.outbox.message("No photo: couldn't save it.")
             return
         self.outbox.photos([p], f"Snapshot · {at:%H:%M:%S}\nFace: {tag}")
-        if self.settings.drive_enabled:
-            self.outbox.drive(p)
 
     def live(self, seconds: int, source: str) -> str:
         """Refresh one photo in the chat every LIVE_FRAME_S until `seconds` pass; 0 stops."""
@@ -679,8 +674,6 @@ class Guard:
             self.outbox.message("Couldn't record audio: no working microphone.")
             return
         self.outbox.file(p, f"{seconds} s audio · {at:%H:%M}")
-        if self.settings.drive_enabled:
-            self.outbox.drive(p)
 
     def warn(self, text: str | None, source: str) -> str:
         s = self.settings

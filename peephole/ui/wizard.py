@@ -1,6 +1,5 @@
 """First-run setup (see docs/UI.md, Wizard)."""
 
-import shutil
 import threading
 import time
 from dataclasses import replace
@@ -9,7 +8,6 @@ import cv2
 from PySide6.QtCore import QRegularExpression, Qt, Signal
 from PySide6.QtGui import QFont, QImage, QPixmap, QRegularExpressionValidator
 from PySide6.QtWidgets import (
-    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -24,13 +22,12 @@ from peephole import paths, secretstore
 from peephole.config import Settings
 from peephole.media.faces import FaceBook, detect
 from peephole.pin import hash_pin, valid_pin
-from peephole.remote.drive import DriveUploader
 from peephole.remote.telegram import TelegramClient, TelegramError, discover_chat
 from peephole.sensors.camera import Camera
 from peephole.ui import icons, theme
 from peephole.ui.widgets import Segmented
 
-STEPS = ["welcome", "pin", "telegram", "drive", "photos", "ready"]
+STEPS = ["welcome", "pin", "telegram", "photos", "ready"]
 _GENERIC = "Something went wrong. Check your internet connection and try again."
 
 
@@ -78,7 +75,6 @@ class Wizard(QWidget):
     finished_setup = Signal(object, list)
     closed = Signal()
     _tg_msg = Signal(object)
-    _drive_msg = Signal(object)
     _frame = Signal(object)
     _cam_err = Signal()
     _progress = Signal(int)
@@ -88,7 +84,7 @@ class Wizard(QWidget):
     def __init__(self, settings: Settings, start_step: str | None = None, camera_factory=Camera):
         super().__init__()
         self._s = settings
-        self._steps = [start_step] if start_step in ("telegram", "drive") else list(STEPS)
+        self._steps = [start_step] if start_step == "telegram" else list(STEPS)
         self._single = len(self._steps) == 1
         self._camera_factory = camera_factory
         self.arm_now = False
@@ -96,8 +92,7 @@ class Wizard(QWidget):
         self._pin_hash = settings.pin_hash
         self._token = ""
         self._chat: tuple[str, str] | None = None
-        self._ok = {"telegram": False, "photos": False}  # Drive is optional: never gates Next
-        self._drive_ok = False
+        self._ok = {"telegram": False, "photos": False}
         self._refs: list[str] = []
         self._tg_stop = threading.Event()
         self._cam_stop: threading.Event | None = None
@@ -119,7 +114,6 @@ class Wizard(QWidget):
             "welcome": self._welcome,
             "pin": self._pin,
             "telegram": self._telegram,
-            "drive": self._drive,
             "photos": self._photos,
             "ready": self._ready,
         }
@@ -138,7 +132,6 @@ class Wizard(QWidget):
         lay.addLayout(foot)
 
         self._tg_msg.connect(self._on_tg, Qt.ConnectionType.QueuedConnection)
-        self._drive_msg.connect(self._on_drive, Qt.ConnectionType.QueuedConnection)
         self._frame.connect(self._on_frame, Qt.ConnectionType.QueuedConnection)
         self._cam_err.connect(self._on_cam_err, Qt.ConnectionType.QueuedConnection)
         self._progress.connect(self._on_progress, Qt.ConnectionType.QueuedConnection)
@@ -168,7 +161,7 @@ class Wizard(QWidget):
             "Welcome to Peephole",
             "Arm it when you leave. If someone touches your laptop, it takes photos and a short audio clip "
             "and alerts your phone.",
-            "Everything stays on this laptop except what it sends to your Telegram (and Drive, if you turn it on).",
+            "Everything stays on this laptop except what it sends to your Telegram.",
         )
         lay.addStretch(1)
         return w
@@ -215,26 +208,6 @@ class Wizard(QWidget):
         if secretstore.get("telegram_token") and secretstore.get("telegram_chat_id"):
             self._ok["telegram"] = True  # resumed setup: keep the bot already connected
             self.tg_status.setText("Already connected. Paste a new token to change the bot.")
-        lay.addStretch(1)
-        return w
-
-    def _drive(self) -> QWidget:
-        w, lay = self._page(
-            "Google Drive (optional)",
-            "Keep a second copy of every capture in your own Drive. You can skip this and add it later.",
-        )
-        self.drive_choose = _button("Choose client file…", "secondary", self._choose_client)
-        self.drive_connect = _button("Connect", "secondary", self._connect_drive)
-        self.drive_connect.setEnabled(paths.drive_client_path().exists())
-        row = QHBoxLayout()
-        row.addWidget(self.drive_choose)
-        row.addWidget(self.drive_connect)
-        row.addStretch(1)
-        lay.addLayout(row)
-        self.drive_status = _label()
-        self.drive_error = _label(error=True)
-        lay.addWidget(self.drive_status)
-        lay.addWidget(self.drive_error)
         lay.addStretch(1)
         return w
 
@@ -317,7 +290,6 @@ class Wizard(QWidget):
         self.arm_button.setVisible(last)
         self.finish_button.setVisible(last)
         self.next_button.setEnabled(self._single or self._ok.get(step, True))
-        self.next_button.setText("Skip" if step == "drive" and not self._drive_ok else "Continue")
 
     def _back(self) -> None:
         self._go(self._cur - 1)
@@ -351,7 +323,6 @@ class Wizard(QWidget):
             pin_hash=self._pin_hash,
             mode=self.mode.value(),
             arm_delay_s=self.delay.value(),
-            drive_enabled=self._s.drive_enabled or self._drive_ok,
         )
         self._emit(s, list(self._refs))
 
@@ -437,50 +408,6 @@ class Wizard(QWidget):
                 self._tg_msg.emit(("err", telegram_error_text(e)))
 
         threading.Thread(target=work, daemon=True).start()
-
-    # ------------------------------------------------------------ drive
-
-    def _choose_client(self) -> None:
-        src, _ = QFileDialog.getOpenFileName(self, "Choose client file", "", "JSON (*.json)")
-        if not src:
-            return
-        try:
-            shutil.copyfile(src, paths.drive_client_path())
-        except OSError:
-            _set_error(self.drive_error, "Could not copy that file. Pick it again, or skip Drive for now.")
-            return
-        _set_error(self.drive_error, "")
-        self.drive_status.setText("Client file saved. Press Connect to sign in.")
-        self.drive_connect.setEnabled(True)
-
-    def _connect_drive(self) -> None:
-        self.drive_connect.setEnabled(False)
-        _set_error(self.drive_error, "")
-        self.drive_status.setText("Finish signing in in your browser…")
-
-        def work() -> None:
-            try:
-                token = DriveUploader(paths.drive_client_path(), None).connect_interactive()
-                secretstore.set("drive_token", token)
-                self._drive_msg.emit(None)
-            except Exception:  # noqa: BLE001
-                self._drive_msg.emit(
-                    "Could not connect to Drive. Check the client file and try Connect again, or skip."
-                )
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _on_drive(self, err) -> None:
-        if self._closed:
-            return
-        if err:
-            self.drive_status.setText("")
-            self.drive_connect.setEnabled(True)
-            _set_error(self.drive_error, err)
-            return
-        self.drive_status.setText("Connected")
-        self._drive_ok = True
-        self._sync_footer()
 
     # ------------------------------------------------------------ reference photos
 

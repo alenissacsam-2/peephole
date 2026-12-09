@@ -25,7 +25,7 @@ class Status:
     armed_since: datetime | None
     arming_left_s: int | None
     active_incident: int | None
-    sensors: dict[str, str]  # camera|input|power|mic|telegram|drive -> "ok"|"off"|"error: …"
+    sensors: dict[str, str]  # camera|input|power|mic|telegram -> "ok"|"off"|"error: …"
     last_incident: dict | None
     incidents_today: int
     outbox_pending: int

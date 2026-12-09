@@ -1,6 +1,6 @@
 # Peephole
 
-Peephole is a Windows tray app that watches the laptop while you're away. When someone types, moves the mouse, moves in front of the camera or unplugs the charger, it takes photos and audio and sends them to your phone through your own Telegram bot. It can also warn the person on screen and out loud, or lock Windows. Everything is stored and processed on the laptop. Nothing leaves it except messages to your Telegram chat, and to your own Google Drive if you turn that on. It uses no paid services.
+Peephole is a Windows tray app that watches the laptop while you're away. When someone types, moves the mouse, moves in front of the camera or unplugs the charger, it takes photos and audio and sends them to your phone through your own Telegram bot. It can also warn the person on screen and out loud, or lock Windows. Everything is stored and processed on the laptop. Nothing leaves it except messages to your Telegram chat. It uses no paid services.
 
 ## Install
 
@@ -32,21 +32,9 @@ Run `powershell -File packaging\build.ps1`. It needs Inno Setup 6 and writes `di
 
 The token and chat id are kept in Windows Credential Manager under the service name "Peephole". They are never written to a file.
 
-## Optional: Google Drive
-
-Drive is optional. Setup has a Skip button.
-
-1. In Google Cloud Console, create a project.
-2. Enable the Google Drive API for that project.
-3. Set up the OAuth consent screen. Choose External, and add your own Google account as a test user.
-4. Create an OAuth client ID of type "Desktop app" and download its JSON file.
-5. In setup, press "Choose client file" and select that JSON file, then press Connect. Your browser opens to sign in.
-
-Peephole uses the `drive.file` scope, so it can only see files it created. Uploads go into a folder named "Peephole".
-
 ## Reference photos
 
-Setup asks for 5 to 10 photos of your face, 8 by default. Peephole keeps only frames with exactly one face. It trains a face model on them and sends the photos to your Telegram chat, and to Drive if enabled.
+Setup asks for 5 to 10 photos of your face, 8 by default. Peephole keeps only frames with exactly one face. It trains a face model on them and sends the photos to your Telegram chat.
 
 Each incident photo is tagged "owner", "unknown" or "no face". An alert is never suppressed because the face is tagged as the owner. The tag only affects the warning screen: in deter mode it isn't shown if the first photo is tagged "owner", and while it is up, Peephole checks the camera every 2 seconds and closes it when it recognises your face. Your phone is told when that happens. Peephole stays armed.
 
@@ -109,7 +97,6 @@ The dashboard saves each change at once. The table below lists every field in `c
 | `warning_text` | Warning | "This laptop is protected. The owner has been alerted and is watching." | 1–200 characters | Text on the warning screen and in speech. |
 | `speak_warning` | (none) | on | on, off | Speak the warning aloud in deter mode. |
 | `overlay_seconds` | (none) | 120 | 10–3600 s | How long the warning screen stays up. |
-| `drive_enabled` | Google Drive | off | on, off | Copy incident files to your Drive. |
 | `heartbeat_hours` | (none) | 24 | 0–168 h, 0 = off | Send a status message at this interval while armed. |
 | `retention_days` | (none) | 30 | 1–365 days | Delete captures older than this. |
 | `start_with_windows` | Start with Windows | off | on, off | Start Peephole at sign-in in the tray. |
@@ -135,7 +122,6 @@ Peephole keeps its files in `%LOCALAPPDATA%\Peephole`. If the environment variab
 - `captures\YYYY-MM-DD\` holds incident photos and audio, one folder per day.
 - `snaps\` holds photos and clips from `/snap` and `/listen`.
 - `refs\` holds your reference photos and the trained face model.
-- `drive_client.json` is the Google OAuth client file you chose, copied in.
 
 Captures older than `retention_days` are deleted. The logs never contain the Telegram token.
 
@@ -155,9 +141,8 @@ It prints one line per item:
 2. `microphone`: ok if an input device is found. "none found" means audio clips will be skipped.
 3. `keyring`: ok if the Telegram credentials can be read from Windows Credential Manager. FAIL means they cannot.
 4. `telegram`: ok with the bot name if the token works. "not configured" means setup is not done. FAIL shows the error.
-5. `drive`: "client file and token present" if Drive is set up, otherwise "not set up".
-6. `autostart`: on or off, for Start with Windows.
-7. `power`: AC or battery, and the battery percentage.
+5. `autostart`: on or off, for Start with Windows.
+6. `power`: AC or battery, and the battery percentage.
 8. `face model`: how many reference photos exist, and whether the trained model file is present.
 9. `settings`: the path of `config.json`.
 

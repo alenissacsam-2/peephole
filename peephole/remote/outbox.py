@@ -1,4 +1,4 @@
-"""Persistent outbound queue for Telegram and Drive."""
+"""Persistent outbound queue for Telegram."""
 
 from __future__ import annotations
 
@@ -11,15 +11,14 @@ log = logging.getLogger(__name__)
 
 
 class Outbox:
-    def __init__(self, store, telegram, drive):
+    def __init__(self, store, telegram):
         self.store = store
         self._telegram = telegram
-        self._drive = drive
         self._lock = threading.Lock()
 
-    def set_clients(self, telegram, drive) -> None:
+    def set_clients(self, telegram) -> None:
         with self._lock:
-            self._telegram, self._drive = telegram, drive
+            self._telegram = telegram
 
     def message(self, text: str) -> None:
         self.store.outbox_add("telegram", "message", {"text": text})
@@ -29,12 +28,6 @@ class Outbox:
 
     def file(self, path, caption: str = "") -> None:
         self.store.outbox_add("telegram", "file", {"path": str(path), "caption": caption})
-
-    def drive(self, path) -> None:
-        with self._lock:
-            if self._drive is None:
-                return
-        self.store.outbox_add("drive", "drive", {"path": str(path)})
 
     def live_photo(self, path, caption: str, message_id: int | None) -> int:
         """Sent now, never queued: the first frame is a new photo, later frames replace it."""
@@ -69,17 +62,16 @@ class Outbox:
 
     def _process(self, row: dict) -> bool:
         """Try one row; False if it was left untouched (no client)."""
+        if row["channel"] != "telegram":  # rows queued for a channel that no longer exists
+            log.warning("dropped outbox item %s: unsupported channel %s", row["id"], row["channel"])
+            self.store.outbox_done(row["id"])
+            return True
         with self._lock:
-            tg, drv = self._telegram, self._drive
-        client = tg if row["channel"] == "telegram" else drv
-        if client is None:
+            tg = self._telegram
+        if tg is None:
             return False
         try:
-            if row["channel"] == "telegram":
-                self._send_telegram(client, row["kind"], row["payload"])
-            else:
-                _check_files([row["payload"]["path"]])
-                client.upload(row["payload"]["path"])
+            self._send_telegram(tg, row["kind"], row["payload"])
         except (FileNotFoundError, ValueError, KeyError) as e:
             log.warning("dropped outbox item %s: %s", row["id"], e)
             self.store.outbox_done(row["id"])
@@ -95,11 +87,7 @@ class Outbox:
         return True
 
     def _drain_once(self) -> int:
-        with self._lock:
-            channels = tuple(c for c, cl in (("telegram", self._telegram), ("drive", self._drive)) if cl)
-        if not channels:  # rows for a missing client stay queued without blocking others
-            return 0
-        return sum(self._process(r) for r in self.store.outbox_due(time.time(), channels=channels))
+        return sum(self._process(r) for r in self.store.outbox_due(time.time()))
 
     def run(self, stop: threading.Event) -> None:
         while not stop.is_set():

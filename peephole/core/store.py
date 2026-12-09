@@ -122,14 +122,11 @@ class Store:
         )
         return cur.lastrowid
 
-    def outbox_due(
-        self, now: float, limit: int = 10, channels: tuple[str, ...] = ("telegram", "drive")
-    ) -> list[dict]:
-        marks = ",".join("?" * len(channels))
+    def outbox_due(self, now: float, limit: int = 10) -> list[dict]:
         rows = self._all(
             "SELECT id, channel, kind, payload, attempts FROM outbox "
-            f"WHERE done=0 AND next_try_at <= ? AND channel IN ({marks}) ORDER BY id LIMIT ?",
-            (now, *channels, limit),
+            "WHERE done=0 AND next_try_at <= ? ORDER BY id LIMIT ?",
+            (now, limit),
         )
         return [{**dict(r), "payload": json.loads(r["payload"])} for r in rows]
 

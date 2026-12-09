@@ -58,7 +58,7 @@ def test_recent_count_purge(st):
 
 def test_outbox(st):
     a = st.outbox_add("telegram", "text", {"t": "hi"})
-    b = st.outbox_add("drive", "file", {"p": "x"})
+    b = st.outbox_add("telegram", "file", {"p": "x"})
     assert st.outbox_pending() == 2
     due = st.outbox_due(0)
     assert [r["id"] for r in due] == [a, b]

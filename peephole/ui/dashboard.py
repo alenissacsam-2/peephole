@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from peephole import paths, secretstore
+from peephole import paths
 from peephole.config import Settings
 from peephole.media import speech
 from peephole.ui import icons, theme
@@ -260,23 +260,10 @@ class Dashboard(QWidget):
         tll.addWidget(self.test_button, 0, Qt.AlignmentFlag.AlignLeft)
         tll.addWidget(self._test_msg)
         phone.add_row(tl)
-        self.drive_toggle = Toggle(s.drive_enabled, name="Google Drive")
-        self.drive_toggle.toggled.connect(self._on_drive)
-        self._bind["drive_enabled"] = lambda v: self._quiet(
-            self.drive_toggle, self.drive_toggle.setChecked, v
-        )
         self._bind["mode"] = lambda v: (
             self._quiet(self.mode, self.mode.set_value, v),
             self.mode_text.setText(_MODE_TEXT.get(v, "")),
         )
-        self.drive_status = _label(ink2=True)
-        dl = QWidget()
-        dll = QVBoxLayout(dl)
-        dll.setContentsMargins(0, 0, 0, 0)
-        dll.setSpacing(4)
-        dll.addWidget(_row("Google Drive", self.drive_toggle))
-        dll.addWidget(self.drive_status)
-        phone.add_row(dl)
         col.addWidget(phone)
 
         inc = Section("Incidents")
@@ -354,16 +341,6 @@ class Dashboard(QWidget):
         if text.strip():
             self._edit(warning_text=text)
 
-    def _on_drive(self, on: bool) -> None:
-        if on and not secretstore.get("drive_token"):
-            self.drive_toggle.blockSignals(True)
-            self.drive_toggle.setChecked(False)
-            self.drive_toggle.blockSignals(False)
-            self.drive_toggle.update()
-            self._on_wizard("drive")
-            return
-        self._edit(drive_enabled=on)
-
     def _on_mode(self, mode: str) -> None:
         if self._guard.status().state == "armed" and not self._ask_pin():
             self.mode.set_value(self._guard.settings.mode)
@@ -438,14 +415,6 @@ class Dashboard(QWidget):
             self.tg_status.setText(str(tg or "Not set up").removeprefix("error: ").capitalize())
             self.tg_status.setStyleSheet(f"color: {theme.ERROR_INK};")
         self.tg_fix.setVisible(not ok)
-        d = sensors.get("drive")
-        self.drive_status.setText(
-            "Not connected"
-            if not self._guard.settings.drive_enabled
-            else "Connected"
-            if d == "ok"
-            else str(d or "Starting…")
-        )
         self._apply_lock(st)
 
     # ------------------------------------------------------------ plate buttons

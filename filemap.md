@@ -28,7 +28,6 @@
 - `peephole/media/speech.py` — SAPI speech, chime
 - `peephole/media/stamp.py` — caption bar on photos
 - `peephole/remote/telegram.py` — Bot API client, poller, chat discovery
-- `peephole/remote/drive.py` — Google Drive OAuth + upload
 - `peephole/remote/outbox.py` — persistent send queue worker
 - `peephole/remote/stream.py` — live MJPEG video over a cloudflared quick tunnel
 - `peephole/remote/commands.py` — Telegram command handling

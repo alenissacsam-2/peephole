@@ -16,7 +16,6 @@ from peephole.core import supervise as sup
 from peephole.core.store import Store
 from peephole.media.audio import has_mic
 from peephole.remote import commands
-from peephole.remote.drive import DriveUploader
 from peephole.remote.outbox import Outbox
 from peephole.remote.telegram import TelegramClient, TelegramPoller
 from peephole.sensors.camera import Camera
@@ -77,18 +76,18 @@ def autostart_command() -> str:
     return f'"{pyw}" "{REPO_ROOT / "launch.pyw"}" --minimized'
 
 
-def _drive_client_ready() -> bool:
-    return paths.drive_client_path().exists()
-
-
-def make_clients(settings, store) -> tuple[TelegramClient | None, DriveUploader | None]:
+def make_clients(settings, store) -> TelegramClient | None:
     token, chat = secretstore.get("telegram_token"), secretstore.get("telegram_chat_id")
-    tg = TelegramClient(token, chat) if token and chat else None
-    drive_token = secretstore.get("drive_token")
-    drive = None
-    if settings.drive_enabled and drive_token and _drive_client_ready():
-        drive = DriveUploader(paths.drive_client_path(), drive_token, kv=store)
-    return tg, drive
+    return TelegramClient(token, chat) if token and chat else None
+
+
+def drop_legacy_drive() -> None:
+    """Best-effort cleanup of what the removed Google Drive feature left behind."""
+    secretstore.delete("drive_token")
+    try:
+        (paths.home() / "drive_client.json").unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------- runtime (Qt-free)
@@ -99,8 +98,6 @@ class Runtime:
         self.guard, self.outbox, self.store, self.stop = guard, outbox, store, stop
         self.redactor = redactor or RedactFilter()
         self.tg: TelegramClient | None = None
-        self.drive: DriveUploader | None = None
-        self._saved_drive_token: str | None = None
         self._poller_stop: threading.Event | None = None
         self._poller_token: str | None = None
         self._quit_lock = threading.Lock()
@@ -109,10 +106,9 @@ class Runtime:
 
     # clients and threads
     def refresh_clients(self) -> None:
-        self.tg, self.drive = make_clients(self.guard.settings, self.store)
-        self._saved_drive_token = self.drive.token_json if self.drive else None
+        self.tg = make_clients(self.guard.settings, self.store)
         self.redactor.add(secretstore.get("telegram_token"), secretstore.get("telegram_chat_id"))
-        self.outbox.set_clients(self.tg, self.drive)
+        self.outbox.set_clients(self.tg)
 
     def start_threads(self) -> None:
         sup.supervise("outbox", self.outbox.run, self.stop)
@@ -159,7 +155,6 @@ class Runtime:
                 except Exception as e:  # noqa: BLE001
                     value = "error: " + self.redactor.redact(str(e) or type(e).__name__)[:80]
             self.guard.report_health("telegram", value)
-            self.guard.report_health("drive", "ok" if self.drive else "off")
 
         threading.Thread(target=work, name="health", daemon=True).start()
 
@@ -184,21 +179,9 @@ class Runtime:
         self.check_health()
         if refs:
             self.outbox.photos(refs, "Reference photos for Peephole")
-            if self.drive:
-                for p in refs:
-                    self.outbox.drive(p)
         self.guard.reload_faces()
         if arm_now:
             self.guard.arm("wizard")
-
-    def persist_drive_token(self) -> None:
-        tok = self.drive.token_json if self.drive else None
-        if tok and tok != self._saved_drive_token:
-            try:
-                secretstore.set("drive_token", tok)
-                self._saved_drive_token = tok
-            except Exception as e:  # noqa: BLE001
-                log.warning("could not save drive token: %s", type(e).__name__)
 
     def quit(self) -> None:
         with self._quit_lock:
@@ -208,7 +191,6 @@ class Runtime:
         if self.guard.status().state == "armed":
             self.outbox.message("Peephole was closed on the laptop while armed.")
             self.outbox.flush(5)
-        self.persist_drive_token()
         self.guard.stop()
         self.stop.set()
         if self._poller_stop:
@@ -253,11 +235,6 @@ def selfcheck(out=print) -> int:
         except Exception as e:  # noqa: BLE001
             line("telegram", "FAIL: " + RedactFilter([token, chat]).redact(str(e) or type(e).__name__)[:80])
             ok = False
-    try:
-        has_drive = _drive_client_ready() and bool(secretstore.get("drive_token"))
-    except Exception:  # noqa: BLE001
-        has_drive = False
-    line("drive", "client file and token present" if has_drive else "not set up")
     line("autostart", "on" if winapi.autostart_enabled() else "off")
     ac, bat = winapi.on_ac_power(), winapi.battery_percent()
     line(
@@ -275,7 +252,7 @@ def selfcheck(out=print) -> int:
 
 
 def run_gui(minimized: bool) -> int:
-    from PySide6.QtCore import QObject, Qt, QTimer, Signal
+    from PySide6.QtCore import QObject, Qt, Signal
     from PySide6.QtWidgets import QApplication
 
     from peephole.core.engine import Guard
@@ -295,9 +272,10 @@ def run_gui(minimized: bool) -> int:
     stop = threading.Event()
     overlay = WarningOverlay()
     # Guard needs the outbox and the Runtime needs the guard: build clients once, then attach.
-    rt = Runtime(None, Outbox(store, None, None), store, stop, _REDACTOR)
+    rt = Runtime(None, Outbox(store, None), store, stop, _REDACTOR)
     guard = rt.guard = Guard(settings, store, rt.outbox, overlay)
     rt.refresh_clients()
+    drop_legacy_drive()
     guard.start()
     rt.start_threads()
     rt.check_health()
@@ -351,9 +329,6 @@ def run_gui(minimized: bool) -> int:
     )
     dash.hidden.connect(tray.notify_hidden_once)
 
-    timer = QTimer()
-    timer.timeout.connect(rt.persist_drive_token)
-    timer.start(10 * 60 * 1000)
     app.aboutToQuit.connect(rt.quit)
 
     if not guard.settings.setup_done:

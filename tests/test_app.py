@@ -220,3 +220,11 @@ def test_autostart_command_frozen(monkeypatch):
     monkeypatch.setattr(app.sys, "frozen", True, raising=False)
     monkeypatch.setattr(app.sys, "executable", r"C:\Apps\Peephole\Peephole.exe")
     assert app.autostart_command() == r'"C:\Apps\Peephole\Peephole.exe" --minimized'
+
+
+def test_drop_legacy_drive_removes_token_and_client_file(_isolated_keyring, tmp_path):
+    _isolated_keyring[("Peephole", "drive_token")] = "t"
+    (tmp_path / "drive_client.json").write_text("{}")
+    app.drop_legacy_drive()
+    app.drop_legacy_drive()  # nothing left: must not raise
+    assert _isolated_keyring == {} and not (tmp_path / "drive_client.json").exists()

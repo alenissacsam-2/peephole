@@ -8,7 +8,6 @@ build/
 *.egg-info/
 .env
 client_secret*.json
-drive_client.json
 *.log
 .impeccable/config.local.json
 .shots/
