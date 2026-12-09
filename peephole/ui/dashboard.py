@@ -104,6 +104,7 @@ def _button(text: str, variant: str, slot: Callable) -> QPushButton:
 class Dashboard(QWidget):
     _event = Signal(str, object)  # guard callback (worker thread) -> UI thread
     _test_done = Signal(str)
+    hidden = Signal()
 
     def __init__(
         self,
@@ -561,6 +562,7 @@ class Dashboard(QWidget):
         self._flush()
         e.ignore()
         self.hide()
+        self.hidden.emit()
 
 
 def _row_widgets(left: QWidget, right: QWidget) -> QWidget:

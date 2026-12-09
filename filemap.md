@@ -7,6 +7,7 @@
 - `docs/PLAN.md` — task list and status
 - `pyproject.toml`, `.python-version`, `uv.lock` — deps and tooling
 - `peephole/__main__.py` — `python -m peephole` entry
+- `launch.pyw` — script entry for the autostart Run key (project is not an installed package)
 - `peephole/app.py` — CLI flags, logging, single instance, wiring, self-check
 - `peephole/paths.py` — data directory layout under `%LOCALAPPDATA%\Peephole`
 - `peephole/config.py` — `Settings` load/validate/save
