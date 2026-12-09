@@ -1,0 +1,1 @@
+"""Persistent send queue worker."""

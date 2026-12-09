@@ -1,0 +1,1 @@
+"""Full-screen warning (UiHooks)."""

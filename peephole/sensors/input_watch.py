@@ -1,0 +1,1 @@
+"""Keyboard/mouse activity trigger."""

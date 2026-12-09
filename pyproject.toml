@@ -1,0 +1,30 @@
+[project]
+name = "peephole"
+version = "0.1.0"
+description = "Windows anti-theft utility: watches for someone at the laptop and alerts the owner."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "PySide6>=6.7",
+    "opencv-contrib-python-headless>=4.9",
+    "numpy",
+    "sounddevice",
+    "pywin32",
+    "keyring",
+    "requests",
+    "google-auth",
+    "google-auth-oauthlib",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
