@@ -30,7 +30,7 @@ from peephole.ui import icons, theme
 from peephole.ui.tray import ui_state
 from peephole.ui.widgets import Plate, Section, Segmented, Stamp, Toggle
 
-VERSION = "Peephole 0.1"
+VERSION = "Peephole 0.2"
 _MODE_TEXT = {
     "silent": "Takes photos and alerts your phone. Nothing on screen.",
     "deter": "Also shows a warning and speaks it aloud.",

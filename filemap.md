@@ -6,6 +6,7 @@
 - `docs/SPEC.md` — module contracts, settings, edge cases
 - `docs/UI.md` — visual spec: tokens, widgets, screens, copy
 - `docs/PLAN.md` — task list and status
+- `docs/media/` — README poster and screenshots (re-render with `QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:/Windows/Fonts uv run python -m peephole.ui.preview --shot docs/media`)
 - `pyproject.toml`, `.python-version`, `uv.lock` — deps and tooling
 - `peephole/__main__.py` — `python -m peephole` entry
 - `launch.pyw` — script entry for the autostart Run key (project is not an installed package)

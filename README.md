@@ -1,12 +1,47 @@
-# Peephole
+<p align="center">
+  <img src="docs/media/poster.jpg" alt="Peephole: your laptop, watched while you're away" width="520">
+</p>
 
-Peephole is a Windows tray app that watches the laptop while you're away. When someone types, moves the mouse, moves in front of the camera or unplugs the charger, it takes photos and audio and sends them to your phone through your own Telegram bot. It can also warn the person on screen and out loud, or lock Windows. Everything is stored and processed on the laptop. Nothing leaves it except messages to your Telegram chat. It uses no paid services.
+<h1 align="center">Peephole</h1>
+
+<p align="center">
+  A free Windows tray app that watches your laptop while you're away and alerts your phone on Telegram.<br>
+  <a href="https://github.com/alenissacsam-2/peephole/releases/latest"><b>Download the installer</b></a> · MIT licensed · Windows 10 and 11
+</p>
+
+---
+
+Arm Peephole when you step away. If someone types, moves the mouse, moves in front of the camera or unplugs the charger, it takes photos and a short audio clip and sends them to your phone through your own Telegram bot. It can also put a warning on the screen, say it out loud, or lock Windows.
+
+Everything is stored and processed on the laptop. Nothing leaves it except messages to your own Telegram chat. There are no paid services, no accounts and no cloud storage.
+
+## What it does
+
+- **Alerts your phone.** Photos, an audio clip and a short description of what happened arrive in your Telegram chat within seconds.
+- **Warns the person at the laptop.** In deter mode a full-screen warning appears and is spoken aloud. In lockdown mode Windows locks after the first photo.
+- **Recognises you.** Each photo is tagged owner, unknown or no face, on the device. The warning closes when it sees your face, and you are still told.
+- **Lets you look in.** Send `/live` and the bot replies with a secret link to a live camera view. Send `/snap`, `/listen`, `/warn` or `/lock` for the rest.
+- **Keeps going.** It runs with the display off, restarts failed parts on its own, queues messages while offline, and re-arms after a reboot.
+- **Keeps secrets out of files.** The bot token and chat id live in Windows Credential Manager, never in config or logs.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/media/dashboard-full.png" alt="Dashboard while armed, with response mode, sensors, timing and recent incidents" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/media/overlay.png" alt="Full-screen warning: This laptop is protected. The owner has been alerted and is watching." width="460">
+</p>
+<p align="center">
+  <img src="docs/media/wizard-telegram.png" alt="Setup step: connect your Telegram bot" width="380">
+  &nbsp;&nbsp;
+  <img src="docs/media/tray_menu.png" alt="Tray menu with Armed toggle and response modes" width="210">
+</p>
 
 ## Install
 
-1. Download `Peephole-Setup-x.y.z.exe` from the GitHub Releases page and run it. No admin rights are needed.
+1. Download `Peephole-Setup-x.y.z.exe` from the [latest release](https://github.com/alenissacsam-2/peephole/releases/latest) and run it. No admin rights are needed.
 2. The installer is unsigned, so Windows SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway.
-3. Leave "Launch Peephole" ticked. The first run opens setup.
+3. Leave "Launch Peephole" ticked. The first run opens setup: a PIN, your Telegram bot, and a few photos of your face.
 
 cloudflared is bundled, so `/live` video works without a separate download.
 
@@ -65,7 +100,7 @@ Send these to your bot, or type `/` in the chat to pick one from the menu. Comma
 | `/disarm` | Stops guarding. |
 | `/mode silent\|deter\|lockdown` | Sets the response mode. |
 | `/snap` | Takes a photo from the camera and sends it. |
-| `/live [min]` | Live camera video. If [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) is installed, the bot sends a secret link to a free Cloudflare quick tunnel; open it in your phone's browser. Without cloudflared (or if the tunnel fails) it falls back to one photo in the chat that refreshes every 3 seconds. Minutes from 1 to 10, default 5. `/live stop` ends it. Frames are not saved. |
+| `/live [min]` | Live camera video. If [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) is available (the installer bundles it), the bot sends a secret link to a free Cloudflare quick tunnel; open it in your phone's browser. Without cloudflared (or if the tunnel fails) it falls back to one photo in the chat that refreshes every 3 seconds. Minutes from 1 to 10, default 5. `/live stop` ends it. Frames are not saved. |
 | `/listen [s]` | Records an audio clip, raises its volume and sends it. Seconds from 1 to 60, default 10. |
 | `/warn [text]` | Shows the warning screen and speaks it, with the text you give or the default warning. |
 | `/say text` | Speaks the text on the laptop. |
@@ -143,8 +178,8 @@ It prints one line per item:
 4. `telegram`: ok with the bot name if the token works. "not configured" means setup is not done. FAIL shows the error.
 5. `autostart`: on or off, for Start with Windows.
 6. `power`: AC or battery, and the battery percentage.
-8. `face model`: how many reference photos exist, and whether the trained model file is present.
-9. `settings`: the path of `config.json`.
+7. `face model`: how many reference photos exist, and whether the trained model file is present.
+8. `settings`: the path of `config.json`.
 
 The command exits with 1 if Telegram is not working, including when it is not configured. Otherwise it exits with 0.
 
